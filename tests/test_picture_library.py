@@ -264,3 +264,21 @@ def test_a_new_search_method_plugs_in_without_touching_the_rest(make_admin, vari
     make(edu, "A lighthouse")
     monkeypatch.setitem(picture_library.SEARCH_METHODS, "keyword", Newest())
     assert library(edu, q="anything at all")["items"][0]["score"] == 0.5
+
+
+def test_saving_pictures_has_its_own_hourly_limit_and_library_reuse_does_not_use_it_up(make_admin, varied, monkeypatch):
+    from app import config
+
+    monkeypatch.setenv("ASSET_UPLOAD_LIMIT_PER_HOUR", "2")
+    config.reset_settings_cache()
+    edu = make_admin("educator")
+    make(edu, "First picture")
+    pic = library(edu, q="First")["items"][0]
+    target = new_draft(edu)
+    # Library reuse is counted on its own, so using the same picture twice over never blocks a plain upload.
+    assert reuse(edu, target["id"], pic["id"]).status_code == 201
+    assert reuse(edu, target["id"], pic["id"]).status_code == 201
+    r = reuse(edu, target["id"], pic["id"])
+    assert r.status_code == 429 and error_code(r) == "rate_limited"
+    other = new_draft(edu)
+    assert upload(edu, other["id"], png((20, 20))).status_code == 201

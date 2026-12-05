@@ -79,7 +79,7 @@ def use_library_picture(
         raise ApiError(503, "storage_unavailable")
     a = get_activity_for(db, actor, activity_id)
     _require_editable(actor, a)
-    ratelimit.check(f"asset-upload:{actor.user_id}", 60, 3600)
+    ratelimit.check(f"library-use:{actor.user_id}", s.asset_upload_limit_per_hour, 3600)
     picture = db.get(LibraryPicture, body.picture_id)
     if picture is None:
         raise not_found()

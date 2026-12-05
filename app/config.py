@@ -109,6 +109,8 @@ class Settings(BaseSettings):
     ai_request_timeout_seconds: float = 150.0  # a picture takes up to a minute or so
     ai_max_concurrent_generations: int = 4  # pictures being made at one moment by this replica
     ai_image_daily_limit_per_user: int = 0  # 0 = no limit
+    # Pictures one person can save per hour (uploads and generated pictures share it; library reuse has its own count).
+    asset_upload_limit_per_hour: int = 600
 
     # Features and client policy
     min_app_version: str = "0.1.0"

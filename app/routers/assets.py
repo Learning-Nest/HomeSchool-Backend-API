@@ -51,7 +51,7 @@ async def upload_asset(
         raise ApiError(503, "storage_unavailable")
     a = get_activity_for(db, actor, activity_id)
     _require_editable(actor, a)
-    ratelimit.check(f"asset-upload:{actor.user_id}", 60, 3600)
+    ratelimit.check(f"asset-upload:{actor.user_id}", s.asset_upload_limit_per_hour, 3600)
     gen = None
     if generation_id is not None:
         gen = db.get(AiGeneration, generation_id)
