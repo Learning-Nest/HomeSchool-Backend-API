@@ -21,6 +21,7 @@ from app.routers import (
     assets,
     assignments,
     auth,
+    billing,
     children,
     curriculum,
     daily,
@@ -129,6 +130,7 @@ def create_app() -> FastAPI:
     for module in (
         health,
         auth,
+        billing,
         me,
         families,
         children,

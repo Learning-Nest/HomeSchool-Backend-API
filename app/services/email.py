@@ -16,6 +16,7 @@ import smtplib
 import ssl
 from dataclasses import dataclass
 from email.message import EmailMessage
+from zoneinfo import ZoneInfo
 
 from app.config import get_settings
 from app.errors import ApiError
@@ -168,4 +169,20 @@ def send_bulk_activity_assignment(
         f"{due}What is needed (the same for each):\n\n{requirements}\n\n"
         f"Sign in to the {brand} educator console and open “My assignments” to see them. "
         "When you are done with each one, check it and send it for review.\n",
+    )
+
+
+def send_access_ending(to: str, full_name: str, state: str, ends_at) -> None:
+    """A free period or a paid plan is about to end. Nothing renews by itself, so parents need telling."""
+    brand = get_settings().email_brand
+    what = "plan" if state == "active" else "free period"
+    day = ends_at.astimezone(ZoneInfo("Asia/Kolkata")).strftime("%d %B %Y")
+    send_email(
+        to,
+        f"Your {brand} {what} ends on {day}",
+        f"Hello {full_name},\n\n"
+        f"Your {brand} {what} ends on {day}. Nothing is charged automatically.\n\n"
+        "To keep new activities coming, open the app, go to Settings, then Billing, and choose a plan. "
+        "Time you buy early is added to what you have left.\n\n"
+        "Your child's past work and results stay available either way.\n",
     )

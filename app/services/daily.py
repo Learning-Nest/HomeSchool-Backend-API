@@ -43,6 +43,7 @@ from app.models import (
 )
 from app.schemas import DailyProgressOut
 from app.security import now
+from app.services import entitlements
 from app.services.events import audit, emit
 from app.services.progress import family_tz, week_start_of
 
@@ -293,6 +294,8 @@ def sync(db: Session, child: Child, *, actor_user_id=None, actor_child_id=None, 
     policy = effective_policy(db, child.board_code, child.grade)
     if family is None or family.plan_mode != "system":
         return SyncResult("not_system_mode", [], policy)
+    if not entitlements.may_use(db, child.family_id):
+        return SyncResult("subscription_required", [], policy)
 
     # Two devices syncing at once must not both release: the child row is the lock.
     db.execute(select(Child.id).where(Child.id == child.id).with_for_update())

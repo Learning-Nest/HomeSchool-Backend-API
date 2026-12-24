@@ -24,7 +24,7 @@ from app.schemas import (
     ResultGroupBy,
     ResultSummaryOut,
 )
-from app.services import daily, results
+from app.services import daily, entitlements, results
 from app.services import practice as practice_service
 from app.services.content import is_scored, needs_parent_review, normalize, step_skills
 
@@ -182,6 +182,7 @@ def results_attempt(child_id: uuid.UUID, session_id: uuid.UUID, actor: CurrentAc
 @router.post("/practice", response_model=PracticeOut, status_code=201)
 def practice(child_id: uuid.UUID, body: PracticeIn, actor: CurrentActor, db: DbSession) -> PracticeOut:
     child = load_child(db, actor, child_id, ALL_ROLES)
+    entitlements.require_access(db, child.family_id)
     return practice_service.create_practice(db, actor, child, body)
 
 

@@ -24,7 +24,7 @@ from app.schemas import (
     UnlockNextIn,
 )
 from app.security import now
-from app.services import daily
+from app.services import daily, entitlements
 from app.services import textbooks as tb
 from app.services.events import audit
 
@@ -117,6 +117,7 @@ def enrol(child_id: uuid.UUID, book_code: str, actor: ParentActor, db: DbSession
     """Starts a child on a textbook (idempotent): the first lesson with activities is unlocked."""
     child = load_child(db, actor, child_id, WRITE_ROLES)
     _require_parent_mode(db, child)
+    entitlements.require_access(db, child.family_id)
     book = db.get(Book, book_code)
     if book is None or book.status != "active":
         raise not_found()
@@ -176,6 +177,7 @@ def unlock_next(
     """Unlocks the next lesson (one at a time). Needs every unlocked lesson finished unless `force` is true."""
     child = load_child(db, actor, child_id, WRITE_ROLES)
     _require_parent_mode(db, child)
+    entitlements.require_access(db, child.family_id)
     en = _enrolment(db, child.id, book_code)
     path = tb.build_path(db, child.id, en, show_locked_activities=True)
     if path.next_lesson_position is None:

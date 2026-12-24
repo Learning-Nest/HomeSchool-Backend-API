@@ -24,7 +24,7 @@ from app.schemas import (
 )
 from app.security import now
 from app.services import email as email_service
-from app.services import otp
+from app.services import entitlements, otp
 from app.services.events import audit, emit
 
 router = APIRouter(prefix="/v1/families", tags=["families"])
@@ -57,6 +57,7 @@ def start_verification(
         family_id=family_id,
         method="email_declaration" if by_email else "otp_declaration",
         phone_last4=None if by_email else body.phone[-4:],
+        phone_hash=None if by_email else entitlements.phone_hash(body.phone),
         otp_expires_at=now() + timedelta(minutes=s.otp_ttl_minutes),
     )
     db.add(v)
@@ -99,7 +100,7 @@ def confirm_verification(family_id: uuid.UUID, body: GuardianConfirmIn, actor: P
     if v is None:
         raise ApiError(422, "otp_invalid")
     if v.verified_at is not None:
-        return {"verified": True}
+        return {"verified": True}  # a repeated confirm: the trial was handled the first time
     if not body.declaration_accepted:
         raise ApiError(422, "validation_error", "The guardian declaration must be accepted.")
     if body.notice_version != s.declaration_notice_version:
@@ -141,6 +142,16 @@ def confirm_verification(family_id: uuid.UUID, body: GuardianConfirmIn, actor: P
         request_id=actor.request_id,
     )
     emit(db, "guardian.verified", {"family_id": family_id, "user_id": actor.user_id}, aggregate_id=family_id)
+    db.flush()
+    if entitlements.grant_trial(db, family_id, v.phone_hash):  # SMS only: an email code has no phone_hash
+        audit(
+            db,
+            "billing.trial_started",
+            actor_user_id=actor.user_id,
+            family_id=family_id,
+            entity="family",
+            entity_id=family_id,
+        )
     return {"verified": True}
 
 

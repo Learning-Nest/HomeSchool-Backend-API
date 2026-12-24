@@ -7,6 +7,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Date,
     DateTime,
@@ -96,6 +97,7 @@ class GuardianVerification(Base):
     family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
     method: Mapped[str] = mapped_column(Text, default="otp_declaration", server_default="otp_declaration")
     phone_last4: Mapped[str | None] = mapped_column(Text)
+    phone_hash: Mapped[str | None] = mapped_column(Text)  # keyed hash, used to give one free trial per number
     otp_hash: Mapped[str | None] = mapped_column(Text)
     otp_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -602,3 +604,50 @@ class ReleasePolicy(Base):
     revision_cooldown_days: Mapped[int] = mapped_column(Integer, default=1)
     child_daily_practice_limit: Mapped[int] = mapped_column(Integer, default=3)
     updated_at: Mapped[datetime] = _now()
+
+
+class FamilyAccess(Base):
+    """A family's free periods (see app/services/entitlements.py)."""
+
+    __tablename__ = "family_access"
+    family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), primary_key=True)
+    trial_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    trial_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    comp_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = _now()
+
+
+class Subscription(Base):
+    """One Google Play purchase token."""
+
+    __tablename__ = "subscriptions"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"))
+    provider: Mapped[str] = mapped_column(Text, default="play", server_default="play")
+    product_id: Mapped[str] = mapped_column(Text)
+    base_plan_id: Mapped[str | None] = mapped_column(Text)
+    purchase_token: Mapped[str] = mapped_column(Text, unique=True)
+    order_id: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)  # pending | active | superseded | revoked
+    current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bonus_seconds: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    acknowledged: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    test_purchase: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+
+class TrialLedger(Base):
+    """Phone numbers (keyed hash only) that have had a trial. No family key on purpose: it outlives the account."""
+
+    __tablename__ = "trial_ledger"
+    phone_hash: Mapped[str] = mapped_column(Text, primary_key=True)
+    granted_at: Mapped[datetime] = _now()
+
+
+class BillingReminder(Base):
+    __tablename__ = "billing_reminders"
+    family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    access_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    sent_at: Mapped[datetime] = _now()

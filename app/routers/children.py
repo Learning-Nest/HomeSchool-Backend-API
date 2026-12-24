@@ -24,7 +24,7 @@ from app.errors import ApiError, conflict
 from app.models import Board, Child, ChildSession, Interest, Level
 from app.schemas import ChildIn, ChildOut, ChildPatch, ChildSessionIn, ChildSessionOut
 from app.security import create_child_token, now
-from app.services import daily
+from app.services import daily, entitlements
 from app.services.events import audit, emit
 
 router = APIRouter(tags=["children"])
@@ -50,6 +50,8 @@ def _validate_refs(
 def create_child(family_id: uuid.UUID, body: ChildIn, actor: ParentActor, db: DbSession) -> Child:
     membership(db, actor, family_id, WRITE_ROLES)
     require_guardian_verified(db, family_id)
+    entitlements.require_access(db, family_id)
+    entitlements.require_child_slot(db, family_id)
     _validate_refs(db, body.level_code, body.interests, body.board_code, body.grade)
     child = Child(
         family_id=family_id,

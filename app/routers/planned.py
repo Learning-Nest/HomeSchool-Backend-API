@@ -72,10 +72,6 @@ PLANNED: list[tuple[str, str]] = [
     # offline sync
     ("POST", "/v1/sync/batch"),
     ("GET", "/v1/sync/changes"),
-    # billing (V1)
-    ("GET", "/v1/billing/subscription"),
-    ("POST", "/v1/billing/play/verify"),
-    ("POST", "/v1/webhooks/play-rtdn"),
     # public site content
     ("GET", "/v1/public/subjects"),
     ("GET", "/v1/public/curriculum"),

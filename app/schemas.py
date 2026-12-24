@@ -914,6 +914,7 @@ DailyReason = Literal[
     "not_a_school_day",
     "no_books",
     "not_system_mode",
+    "subscription_required",
 ]
 
 
@@ -1151,3 +1152,34 @@ class ReleasePreviewOut(BaseModel):
     books: list[str]
     days: list[ReleasePreviewDay]
     remaining_activities: int
+
+
+# ---------------------------------------------------------------------------- billing
+AccessState = Literal["active", "trial", "comp", "grace", "view_only"]
+
+
+class BillingStatusOut(BaseModel):
+    family_id: uuid.UUID  # the app passes this to Google Play as the obfuscated account id
+    enforced: bool
+    state: AccessState
+    can_use: bool
+    access_ends_at: datetime | None = None
+    grace_ends_at: datetime | None = None
+    trial_eligible: bool
+    trial_days: int
+    product_id: str
+    base_plan_id: str | None = None  # of the running paid plan; changing to another one is a plan switch in Play
+    max_children: int
+
+
+class PlayVerifyIn(BaseModel):
+    family_id: uuid.UUID
+    purchase_token: str = Field(min_length=10, max_length=2000)
+
+
+class PlayPushMessage(BaseModel):
+    data: str = Field(default="", max_length=20000)
+
+
+class PlayPushIn(BaseModel):
+    message: PlayPushMessage

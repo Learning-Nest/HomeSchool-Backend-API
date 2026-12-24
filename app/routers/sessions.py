@@ -16,7 +16,7 @@ from app.errors import ApiError, conflict, not_found
 from app.models import Activity, ActivitySession, ActivityVersion, Child, PlanItem, SkillEvidence
 from app.schemas import ActivitySummary, AutosaveIn, ReviewIn, SessionOut, SessionStartIn, SubmitIn
 from app.security import now
-from app.services import catalog
+from app.services import catalog, entitlements
 from app.services import mastery as m
 from app.services.content import (
     is_scored,
@@ -92,6 +92,7 @@ def start(body: SessionStartIn, response: Response, actor: CurrentActor, db: DbS
             raise conflict("This client_op_id was used for another child.")
         response.status_code = 200
         return _out(db, existing)
+    entitlements.require_access(db, child.family_id)  # only NEW sessions: started work can always be finished
     activity = db.scalar(select(Activity).where(Activity.id == body.activity_id, Activity.status == "published"))
     if activity is None:
         raise ApiError(422, "validation_error", "The activity does not exist or is not published.")

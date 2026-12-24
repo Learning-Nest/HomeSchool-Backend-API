@@ -87,6 +87,18 @@ class Settings(BaseSettings):
     # number without ever receiving anything.
     declaration_notice_version: str = "2026-09-draft"
 
+    # Billing: 30-day trial, then fixed-period (prepaid) Google Play plans. Nothing is refused until billing_enforced.
+    billing_enforced: bool = False
+    billing_trial_days: int = 30
+    billing_grace_days: int = 3  # paid plans only
+    billing_max_children: int = 4
+    phone_hash_key: SecretStr = SecretStr("")  # secret; changing it forgets which numbers have had a trial
+    play_package_name: str = "in.homeschoolapp.homeschooling"
+    play_product_id: str = "family"  # the one subscription in Play Console, with three prepaid base plans
+    play_service_account_json: SecretStr = SecretStr("")  # secret: Google service account with access to the app
+    play_rtdn_audience: str = ""  # audience configured on the Pub/Sub push subscription
+    play_rtdn_service_account: str = ""  # e-mail of the service account Pub/Sub signs pushes with
+
     # Activity images (Azure Blob Storage in deployed environments; local files for development and tests)
     storage_backend: Literal["local", "azure"] = "local"
     storage_account_url: str | None = None  # https://<account>.blob.core.windows.net
@@ -164,6 +176,11 @@ class Settings(BaseSettings):
                 raise ValueError("OTP_WEBHOOK_URL must be an https URL when OTP_PROVIDER=webhook")
             if self.otp_provider == "msg91" and not (self.msg91_auth_key.get_secret_value() and self.msg91_template_id):
                 raise ValueError("MSG91_AUTH_KEY and MSG91_TEMPLATE_ID must both be set when OTP_PROVIDER=msg91")
+        if self.is_deployed and self.billing_enforced:
+            if len(self.phone_hash_key.get_secret_value()) < 32:
+                raise ValueError("PHONE_HASH_KEY must be at least 32 characters when BILLING_ENFORCED=true")
+            if not self.play_service_account_json.get_secret_value().lstrip().startswith("{"):
+                raise ValueError("PLAY_SERVICE_ACCOUNT_JSON must be set when BILLING_ENFORCED=true")
         if self.app_env == "prod" and self.email_provider != "smtp":
             raise ValueError("EMAIL_PROVIDER must be smtp in prod (the console provider writes messages to the log)")
         return self

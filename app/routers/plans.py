@@ -13,7 +13,7 @@ from app.errors import ApiError, conflict, not_found
 from app.models import Activity, Child, Lesson, Plan, PlanItem
 from app.schemas import ActivitySummary, PlanItemIn, PlanItemOut, PlanItemPatch, PlanOut
 from app.security import now
-from app.services import daily
+from app.services import daily, entitlements
 from app.services.events import audit
 from app.services.progress import family_tz, week_start_of
 
@@ -127,6 +127,7 @@ def today(child_id: uuid.UUID, actor: CurrentActor, db: DbSession) -> list[PlanI
 def add_item(child_id: uuid.UUID, body: PlanItemIn, actor: ParentActor, db: DbSession) -> PlanItemOut:
     child = load_child(db, actor, child_id, ALL_ROLES)
     require_parent_planning(db, child)
+    entitlements.require_access(db, child.family_id)
     activity = db.scalar(select(Activity).where(Activity.id == body.activity_id, Activity.status == "published"))
     if activity is None:
         raise ApiError(422, "validation_error", "The activity does not exist or is not published.")

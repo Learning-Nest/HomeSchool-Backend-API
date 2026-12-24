@@ -5,6 +5,8 @@ ensure-app-role    create/refresh the least-privilege database role the API conn
 seed               import curriculum + activities from a bundle file or the content-curriculum folder
 create-admin       create or promote a platform user (educator | content_admin | super_admin)
 set-plan-mode      switch families between parent-planned and system-released daily activities
+grant-existing     free days for every family that exists now (run once, just before billing is enforced)
+billing-jobs       send due reminders and re-check purchases with Google Play (run on a schedule)
 release            migrate + ensure-app-role (when APP_DB_PASSWORD is set) + seed (when SEED_BUNDLE_PATH is set)
 """
 
@@ -178,6 +180,9 @@ def main(argv: list[str] | None = None) -> None:
     pm.add_argument("--mode", choices=["parent", "system"], required=True)
     pm.add_argument("--family", help="one family id")
     pm.add_argument("--all", action="store_true", help="every family")
+    ge = sub.add_parser("grant-existing", help="free days for families that joined before billing")
+    ge.add_argument("--days", type=int, default=90)
+    sub.add_parser("billing-jobs")
     sub.add_parser("release")
     args = ap.parse_args(argv)
 
@@ -191,6 +196,14 @@ def main(argv: list[str] | None = None) -> None:
         create_admin(args.email, args.name, args.role)
     elif args.cmd == "set-plan-mode":
         set_plan_mode(args.mode, args.family, args.all)
+    elif args.cmd == "grant-existing":
+        from app.services import billing
+
+        print(f"{billing.grant_existing(args.days)} family(ies) given {args.days} free days")
+    elif args.cmd == "billing-jobs":
+        from app.services import billing
+
+        print(f"reminders sent={billing.send_reminders()} purchases re-checked={billing.reconcile()}")
     elif args.cmd == "release":
         migrate()
         if os.getenv("APP_DB_PASSWORD"):

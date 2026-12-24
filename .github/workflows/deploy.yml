@@ -224,6 +224,22 @@ jobs:
           done
           echo "${url}/readyz is healthy."
 
+      # The scheduled billing job (reminders, purchase re-checks) runs the same image as the API. Its name follows the
+      # release job's (infra modules/container_apps); skipped where the infrastructure does not have it yet.
+      - name: Point the billing job at the new image
+        run: |
+          set -euo pipefail
+          billing_job="${RELEASE_JOB_NAME%-release}-billing"
+          if az containerapp job show --name "${billing_job}" --resource-group "${AZURE_RESOURCE_GROUP}" --output none 2>/dev/null; then
+            az containerapp job update \
+              --name "${billing_job}" \
+              --resource-group "${AZURE_RESOURCE_GROUP}" \
+              --image "${{ steps.image.outputs.image }}" \
+              --output none
+          else
+            echo "No ${billing_job} job in this environment yet."
+          fi
+
       - name: Summary
         if: always()
         run: |
