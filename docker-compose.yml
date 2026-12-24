@@ -39,6 +39,8 @@ services:
       DB_USER: homeschool_app
       DB_PASSWORD: ${DB_PASSWORD:-local-dev-only-app-password}
       SEED_ON_STARTUP: "false"
+      BILLING_ENFORCED: ${BILLING_ENFORCED:-false}
+      PHONE_HASH_KEY: ${PHONE_HASH_KEY:-local-dev-only-phone-hash-key}
     ports: ["8000:8000"]
     depends_on:
       release: {condition: service_completed_successfully}
