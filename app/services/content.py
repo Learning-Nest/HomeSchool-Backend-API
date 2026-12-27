@@ -22,6 +22,8 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
+from app.services.scene import scene_problems
+
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "content" / "activity.schema.json"
 SCHEMA_V2_PATH = Path(__file__).resolve().parent.parent / "content" / "activity.v2.schema.json"
 SCHEMA_VERSION = 2
@@ -297,6 +299,7 @@ def _validate_v2(activity: dict[str, Any], known_skills: set[str] | None, known_
     if len(ids) != len(set(ids)):
         problems.append("step ids must be unique")
     problems += _check_v2(activity, known_skills)
+    problems += scene_problems(activity)
     derived = derive_skills(activity)
     if not derived:
         problems.append("no exercise gives evidence: enable a scored exercise that has at least one skill")

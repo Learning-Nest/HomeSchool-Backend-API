@@ -109,6 +109,9 @@ class Settings(BaseSettings):
     asset_max_upload_bytes: int = 5 * 1024 * 1024
     asset_max_per_activity: int = 30
     asset_max_bytes_per_activity: int = 5 * 1024 * 1024  # stored (re-encoded) bytes
+    # A scene needs several small pictures, so an activity that has one gets more room.
+    asset_max_per_scene_activity: int = 60
+    asset_max_bytes_per_scene_activity: int = 10 * 1024 * 1024
     asset_max_side_px: int = 1024
     public_base_url: str = (
         ""  # only for the local storage backend: prefix of download links (e.g. http://10.0.2.2:8000)

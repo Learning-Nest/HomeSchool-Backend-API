@@ -1,0 +1,463 @@
+{
+  "schema_version": 2,
+  "slug": "scene-examples",
+  "title": "Scene examples",
+  "subject": "MAT",
+  "level_from": "L1",
+  "level_to": "L2",
+  "duration_min": 10,
+  "skills": [
+    "MAT.NUM.COUNT20",
+    "MAT.NUM.COMPARE"
+  ],
+  "steps": [
+    {
+      "id": "q1",
+      "type": "numeric_input",
+      "prompt": "Count the pictures. How many?",
+      "config": {
+        "scene": {
+          "scene_version": 1,
+          "template": "count_and_tap",
+          "layout": "scatter",
+          "motions": {
+            "enter": "pop_in",
+            "on_tap": "bounce"
+          },
+          "actors": [
+            {
+              "id": "a1",
+              "role": "counted",
+              "label": "apple",
+              "count": 5,
+              "picture_brief": "a red apple, simple children's illustration",
+              "image": {
+                "asset": "00000000-0000-0000-0000-000000000001",
+                "alt": "a red apple"
+              }
+            }
+          ]
+        }
+      },
+      "key": {
+        "answer": 5,
+        "tolerance": 0
+      },
+      "scoring": {
+        "mode": "auto"
+      },
+      "skills": [
+        {
+          "code": "MAT.NUM.COUNT20",
+          "weight": 1
+        }
+      ],
+      "feedback": {
+        "hints": [
+          "Try again slowly."
+        ]
+      }
+    },
+    {
+      "id": "q2",
+      "type": "single_choice",
+      "prompt": "Which one is a fruit?",
+      "config": {
+        "options": [
+          {
+            "id": "a",
+            "label": "apple"
+          },
+          {
+            "id": "b",
+            "label": "chair"
+          }
+        ],
+        "scene": {
+          "scene_version": 1,
+          "template": "tap_to_choose",
+          "layout": "row",
+          "actors": [
+            {
+              "id": "a1",
+              "role": "choice",
+              "label": "apple",
+              "ref": "a"
+            },
+            {
+              "id": "a2",
+              "role": "choice",
+              "label": "chair",
+              "ref": "b"
+            }
+          ]
+        }
+      },
+      "key": {
+        "correct": [
+          "a"
+        ]
+      },
+      "scoring": {
+        "mode": "auto"
+      },
+      "skills": [
+        {
+          "code": "MAT.NUM.COMPARE",
+          "weight": 1
+        }
+      ],
+      "feedback": {
+        "hints": [
+          "Try again slowly."
+        ]
+      }
+    },
+    {
+      "id": "q3",
+      "type": "multi_choice",
+      "prompt": "Pick the animal foods.",
+      "config": {
+        "options": [
+          {
+            "id": "a",
+            "label": "milk"
+          },
+          {
+            "id": "b",
+            "label": "honey"
+          },
+          {
+            "id": "c",
+            "label": "cotton"
+          },
+          {
+            "id": "d",
+            "label": "wool"
+          }
+        ],
+        "scene": {
+          "scene_version": 1,
+          "template": "pick_all",
+          "layout": "grid",
+          "actors": [
+            {
+              "id": "a1",
+              "role": "choice",
+              "label": "milk",
+              "ref": "a"
+            },
+            {
+              "id": "a2",
+              "role": "choice",
+              "label": "honey",
+              "ref": "b"
+            },
+            {
+              "id": "a3",
+              "role": "choice",
+              "label": "cotton",
+              "ref": "c"
+            },
+            {
+              "id": "a4",
+              "role": "choice",
+              "label": "wool",
+              "ref": "d"
+            }
+          ]
+        }
+      },
+      "key": {
+        "correct": [
+          "a",
+          "b"
+        ]
+      },
+      "scoring": {
+        "mode": "auto"
+      },
+      "skills": [
+        {
+          "code": "MAT.NUM.COMPARE",
+          "weight": 1
+        }
+      ],
+      "feedback": {
+        "hints": [
+          "Try again slowly."
+        ]
+      }
+    },
+    {
+      "id": "q4",
+      "type": "multi_choice",
+      "prompt": "Pick the animal foods.",
+      "config": {
+        "options": [
+          {
+            "id": "a",
+            "label": "milk"
+          },
+          {
+            "id": "b",
+            "label": "honey"
+          },
+          {
+            "id": "c",
+            "label": "cotton"
+          },
+          {
+            "id": "d",
+            "label": "wool"
+          }
+        ],
+        "scene": {
+          "scene_version": 1,
+          "template": "sort_into_groups",
+          "layout": "bins_bottom",
+          "bins": [
+            {
+              "id": "yes",
+              "label": "animal foods"
+            },
+            {
+              "id": "no",
+              "label": "not animal foods"
+            }
+          ],
+          "select_bin": "yes",
+          "actors": [
+            {
+              "id": "a1",
+              "role": "draggable",
+              "label": "milk",
+              "ref": "a"
+            },
+            {
+              "id": "a2",
+              "role": "draggable",
+              "label": "honey",
+              "ref": "b"
+            },
+            {
+              "id": "a3",
+              "role": "draggable",
+              "label": "cotton",
+              "ref": "c"
+            },
+            {
+              "id": "a4",
+              "role": "draggable",
+              "label": "wool",
+              "ref": "d"
+            }
+          ]
+        }
+      },
+      "key": {
+        "correct": [
+          "a",
+          "b"
+        ]
+      },
+      "scoring": {
+        "mode": "auto"
+      },
+      "skills": [
+        {
+          "code": "MAT.NUM.COMPARE",
+          "weight": 1
+        }
+      ],
+      "feedback": {
+        "hints": [
+          "Try again slowly."
+        ]
+      }
+    },
+    {
+      "id": "q5",
+      "type": "match_pairs",
+      "prompt": "Match each animal to its food.",
+      "config": {
+        "left": [
+          {
+            "id": "l1",
+            "label": "cow"
+          },
+          {
+            "id": "l2",
+            "label": "dog"
+          }
+        ],
+        "right": [
+          {
+            "id": "r1",
+            "label": "grass"
+          },
+          {
+            "id": "r2",
+            "label": "bone"
+          }
+        ],
+        "scene": {
+          "scene_version": 1,
+          "template": "drag_to_target",
+          "layout": "two_sides",
+          "actors": [
+            {
+              "id": "a1",
+              "role": "draggable",
+              "label": "cow",
+              "ref": "l1"
+            },
+            {
+              "id": "a2",
+              "role": "draggable",
+              "label": "dog",
+              "ref": "l2"
+            },
+            {
+              "id": "a3",
+              "role": "target",
+              "label": "grass",
+              "ref": "r1"
+            },
+            {
+              "id": "a4",
+              "role": "target",
+              "label": "bone",
+              "ref": "r2"
+            }
+          ]
+        }
+      },
+      "key": {
+        "pairs": [
+          [
+            "l1",
+            "r1"
+          ],
+          [
+            "l2",
+            "r2"
+          ]
+        ]
+      },
+      "scoring": {
+        "mode": "auto"
+      },
+      "skills": [
+        {
+          "code": "MAT.NUM.COMPARE",
+          "weight": 1
+        }
+      ],
+      "feedback": {
+        "hints": [
+          "Try again slowly."
+        ]
+      }
+    },
+    {
+      "id": "q6",
+      "type": "short_text",
+      "prompt": "Find the words.",
+      "config": {
+        "scene": {
+          "scene_version": 1,
+          "template": "word_search",
+          "grid": {
+            "cells": [
+              [
+                "C",
+                "A",
+                "T",
+                "X"
+              ],
+              [
+                "X",
+                "O",
+                "X",
+                "X"
+              ],
+              [
+                "X",
+                "X",
+                "W",
+                "X"
+              ],
+              [
+                "X",
+                "X",
+                "X",
+                "X"
+              ]
+            ]
+          },
+          "words": [
+            {
+              "step_id": "q6",
+              "word": "CAT",
+              "row": 0,
+              "col": 0,
+              "direction": "right"
+            },
+            {
+              "step_id": "q7",
+              "word": "COW",
+              "row": 0,
+              "col": 0,
+              "direction": "down_right"
+            }
+          ]
+        }
+      },
+      "key": {
+        "accepted": [
+          "cat"
+        ]
+      },
+      "scoring": {
+        "mode": "auto"
+      },
+      "skills": [
+        {
+          "code": "MAT.NUM.COMPARE",
+          "weight": 1
+        }
+      ],
+      "feedback": {
+        "hints": [
+          "Try again slowly."
+        ]
+      }
+    },
+    {
+      "id": "q7",
+      "type": "short_text",
+      "prompt": "Find the animal that gives milk.",
+      "config": {},
+      "key": {
+        "accepted": [
+          "cow"
+        ]
+      },
+      "scoring": {
+        "mode": "auto"
+      },
+      "skills": [
+        {
+          "code": "MAT.NUM.COMPARE",
+          "weight": 1
+        }
+      ],
+      "feedback": {
+        "hints": [
+          "Try again slowly."
+        ]
+      }
+    }
+  ]
+}
