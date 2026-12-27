@@ -35,9 +35,10 @@ from app.services import email as email_service
 log = logging.getLogger("app.otp")
 
 
-def new_code() -> str:
+def new_code(*, allow_static: bool = True) -> str:
+    """`allow_static=False` for anything that can take over an account: the shared test code is never used there."""
     s = get_settings()
-    if s.otp_static_test_code:
+    if allow_static and s.otp_static_test_code:
         return s.otp_static_test_code
     return f"{secrets.randbelow(10**6):06d}"
 

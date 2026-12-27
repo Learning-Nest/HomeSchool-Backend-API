@@ -106,6 +106,20 @@ def send_temp_password(to: str, full_name: str, temp_password: str, valid_minute
     )
 
 
+def send_password_changed(to: str, full_name: str) -> None:
+    """Tells the account holder that the password was reset with an SMS code. Contains no secrets."""
+    brand = get_settings().email_brand
+    send_email(
+        to,
+        f"Your {brand} password was changed",
+        f"Hello {full_name},\n\n"
+        f"The password for your {brand} account was just reset using a code sent by SMS, and all devices were "
+        "signed out.\n\n"
+        "If this was not you, use “Forgot password?” in the app to email yourself a temporary password, "
+        "then choose a new one.\n",
+    )
+
+
 def send_admin_password_reset(to: str, full_name: str, temp_password: str, valid_hours: int) -> None:
     """An administrator started a password reset for this person. The temporary password is the only secret."""
     brand = get_settings().email_brand
