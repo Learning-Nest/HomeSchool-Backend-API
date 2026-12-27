@@ -34,7 +34,7 @@ def search_library(
     actor: StaffActor,
     db: DbSession,
     q: str = Query(default="", max_length=200, description="Words describing the picture; empty lists the most used"),
-    style: Literal["storybook", "flat", "diagram", "none"] | None = None,
+    style: Literal["storybook", "flat", "diagram", "sticker", "none"] | None = None,
     mode: LibrarySearchMode = "keyword",
     limit: int = Query(default=24, ge=1, le=48),
     offset: int = Query(default=0, ge=0),
