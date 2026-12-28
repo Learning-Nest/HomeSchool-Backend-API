@@ -108,6 +108,7 @@ def create_practice(db: Session, actor: Actor, child: Child, body: PracticeIn) -
                 PlanItem.child_id == child.id,
                 PlanItem.source == "revision",
                 PlanItem.status.in_(daily.OPEN_STATUSES),
+                daily.published_item(),
             )
         )
         or 0

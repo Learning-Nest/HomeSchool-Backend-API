@@ -51,6 +51,16 @@ OPEN_STATUSES = ("planned", "in_progress")
 DONE_STATUSES = ("completed", "skipped")
 
 
+def published_item():
+    """Plan items whose activity is still published. Anything else is hidden from the child and parent lists."""
+    return PlanItem.activity_id.in_(select(Activity.id).where(Activity.status == "published"))
+
+
+def counted_item():
+    """Items that still count in totals: published ones, plus finished ones so that work done is never lost."""
+    return PlanItem.status.in_(DONE_STATUSES) | published_item()
+
+
 @dataclass(frozen=True)
 class Policy:
     release_threshold: float = 0.70
@@ -216,7 +226,7 @@ def _last_batch(db: Session, child_id: uuid.UUID, before: date | None = None) ->
 def _batch_counts(db: Session, child_id: uuid.UUID, batch: AssignmentBatch) -> tuple[int, int]:
     """(done, total) of a set. An item is done when finished or skipped, or when the child submitted that activity
     since the set was released (even if it was started from the library rather than from the plan)."""
-    items = list(db.scalars(select(PlanItem).where(PlanItem.batch_id == batch.id)))
+    items = list(db.scalars(select(PlanItem).where(PlanItem.batch_id == batch.id, counted_item())))
     if not items:
         return 0, 0
     submitted_since = set(
@@ -237,7 +247,12 @@ def open_system_items(db: Session, child_id: uuid.UUID) -> int:
         db.scalar(
             select(func.count())
             .select_from(PlanItem)
-            .where(PlanItem.child_id == child_id, PlanItem.source == "system", PlanItem.status.in_(OPEN_STATUSES))
+            .where(
+                PlanItem.child_id == child_id,
+                PlanItem.source == "system",
+                PlanItem.status.in_(OPEN_STATUSES),
+                published_item(),
+            )
         )
         or 0
     )

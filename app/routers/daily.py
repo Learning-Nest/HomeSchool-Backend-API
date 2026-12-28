@@ -34,7 +34,7 @@ def sync(child_id: uuid.UUID, actor: CurrentActor, db: DbSession) -> DailySyncOu
         db.execute(
             select(daily.PlanItem, Activity)
             .join(Activity, Activity.id == daily.PlanItem.activity_id)
-            .where(daily.PlanItem.id.in_([i.id for i in result.items]))
+            .where(daily.PlanItem.id.in_([i.id for i in result.items]), Activity.status == "published")
             .order_by(daily.PlanItem.position)
         ).all()
         if result.items

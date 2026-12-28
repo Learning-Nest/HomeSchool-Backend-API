@@ -263,6 +263,8 @@ def overview(db: Session, child: Child, range_start: date, range_end: date) -> O
         or 0
     )
 
+    from app.services import daily  # imported here: daily imports this module
+
     today = now().astimezone(tz).date()
     ws = week_start_of(today)
     week_items = db.execute(
@@ -271,6 +273,7 @@ def overview(db: Session, child: Child, range_start: date, range_end: date) -> O
             PlanItem.scheduled_date >= ws,
             PlanItem.scheduled_date < ws + timedelta(days=7),
             PlanItem.status != "skipped",
+            daily.counted_item(),
         )
     ).all()
 
@@ -317,6 +320,8 @@ def overview(db: Session, child: Child, range_start: date, range_end: date) -> O
 
 
 def streak_for(db: Session, child: Child, tz: ZoneInfo) -> int:
+    from app.services import daily
+
     today = now().astimezone(tz).date()
     since = today - timedelta(days=120)
     done = {
@@ -336,6 +341,7 @@ def streak_for(db: Session, child: Child, tz: ZoneInfo) -> int:
                 PlanItem.status != "skipped",
                 PlanItem.scheduled_date >= since,
                 PlanItem.scheduled_date <= today,
+                daily.counted_item(),
             )
         )
     )

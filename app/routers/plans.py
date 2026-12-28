@@ -68,7 +68,12 @@ def items_between(db, child_id: uuid.UUID, start: date, end_exclusive: date) -> 
     rows = db.execute(
         select(PlanItem, Activity)
         .join(Activity, Activity.id == PlanItem.activity_id)
-        .where(PlanItem.child_id == child_id, PlanItem.scheduled_date >= start, PlanItem.scheduled_date < end_exclusive)
+        .where(
+            PlanItem.child_id == child_id,
+            PlanItem.scheduled_date >= start,
+            PlanItem.scheduled_date < end_exclusive,
+            Activity.status == "published",
+        )
         .order_by(PlanItem.scheduled_date, PlanItem.position, PlanItem.created_at)
     ).all()
     return outs_for(db, rows)
@@ -81,6 +86,7 @@ def today_items(db, child_id: uuid.UUID, today: date) -> list[PlanItemOut]:
         .join(Activity, Activity.id == PlanItem.activity_id)
         .where(
             PlanItem.child_id == child_id,
+            Activity.status == "published",
             (PlanItem.scheduled_date == today)
             | (
                 (PlanItem.scheduled_date < today)
