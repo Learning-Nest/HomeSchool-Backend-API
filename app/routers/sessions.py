@@ -23,6 +23,7 @@ from app.services.content import (
     needs_parent_review,
     normalize,
     score_step,
+    score_tries,
     step_skill_weights,
 )
 from app.services.events import audit, emit
@@ -31,6 +32,7 @@ from app.services.progress import add_evidence, recompute_mastery
 
 router = APIRouter(prefix="/v1/sessions", tags=["sessions"])
 MAX_ANSWER_BYTES = 64 * 1024
+MAX_TRIES_PER_STEP = 20
 
 
 def _definition(db, s: ActivitySession) -> dict[str, Any]:
@@ -68,6 +70,12 @@ def _load(db, actor: Actor, session_id: uuid.UUID) -> tuple[ActivitySession, Chi
     if s is None:
         raise not_found()
     return s, load_child(db, actor, s.child_id, ALL_ROLES)
+
+
+def _check_tries(defn: dict[str, Any], tries: dict[str, list[Any]]) -> None:
+    _check_answers(defn, tries)
+    if any(len(t) > MAX_TRIES_PER_STEP for t in tries.values()):
+        raise ApiError(422, "validation_error", "Too many tries for one step.")
 
 
 def _check_answers(defn: dict[str, Any], answers: dict[str, Any]) -> None:
@@ -160,6 +168,7 @@ def submit(session_id: uuid.UUID, body: SubmitIn, actor: CurrentActor, db: DbSes
         return _out(db, s)
     defn = normalize(_definition(db, s))
     _check_answers(defn, body.answers)
+    _check_tries(defn, body.tries)
     answers = {**s.answers, **body.answers}
     hints = max(s.hints_used, body.hints_used)
     assist = s.parent_assist or body.parent_assist
@@ -179,11 +188,14 @@ def submit(session_id: uuid.UUID, body: SubmitIn, actor: CurrentActor, db: DbSes
     for step in defn["steps"]:
         if not is_scored(step):
             continue
-        sc = score_step(step, answers.get(step["id"]))
+        tries = body.tries.get(step["id"])
+        sc = score_tries(step, tries) if tries else score_step(step, answers.get(step["id"]))
         if sc is None:
             continue
         weights = step_skill_weights(step, defn["skills"])
         step_results[step["id"]] = {"score": round(sc, 4), "skills": [code for code, _ in weights]}
+        if tries:
+            step_results[step["id"]]["tries"] = len(tries)
         for code, factor in weights:
             add_evidence(
                 db,

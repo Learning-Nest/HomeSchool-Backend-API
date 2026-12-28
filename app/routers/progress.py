@@ -70,7 +70,7 @@ def observation(child_id: uuid.UUID, body: ObservationIn, actor: ParentActor, db
         entity_id=skill.code,
         request_id=actor.request_id,
     )
-    row = next(r for r in pg.child_mastery(db, child.id) if r.skill_code == skill.code)
+    row = next(r for r in pg.child_mastery(db, child) if r.skill_code == skill.code)
     return ObservationOut(mastery=row)
 
 
@@ -123,7 +123,7 @@ def baseline(child_id: uuid.UUID, body: BaselineIn, actor: ParentActor, db: DbSe
 @router.get("/mastery", response_model=list[MasteryOut])
 def mastery(child_id: uuid.UUID, actor: ParentActor, db: DbSession, subject: str | None = None) -> list[MasteryOut]:
     child = load_child(db, actor, child_id, ALL_ROLES)
-    return pg.child_mastery(db, child.id, subject)
+    return pg.child_mastery(db, child, subject)
 
 
 @router.get("/progress/overview", response_model=OverviewOut)

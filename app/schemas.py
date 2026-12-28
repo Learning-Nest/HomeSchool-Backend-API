@@ -311,6 +311,8 @@ class AutosaveIn(BaseModel):
 class SubmitIn(AutosaveIn):
     duration_sec: int = Field(default=0, ge=0, le=86400)
     occurred_at: datetime | None = None
+    # Every answer the child checked, in order, per step. Steps listed here are scored by the try that was right.
+    tries: dict[str, list[Any]] = Field(default_factory=dict)
 
 
 class ReviewIn(BaseModel):

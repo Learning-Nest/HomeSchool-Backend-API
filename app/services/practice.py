@@ -38,8 +38,9 @@ from app.schemas import (
     PracticeSuggestionOut,
 )
 from app.services import daily
+from app.services import mastery as m
 from app.services.events import audit
-from app.services.progress import family_tz, local_day
+from app.services.progress import evaluate_due, family_tz, local_day
 from app.services.results import effective_score
 
 MAX_DAYS_AHEAD = 14
@@ -212,11 +213,17 @@ def suggestions(db: Session, child: Child, limit: int = 10) -> list[PracticeSugg
     for aid, best in weak:
         picked[aid] = ("below_pass_mark", best)
 
+    evaluate_due(db, child)
     weak_skills = [
         r.skill_code
         for r in db.scalars(
             select(SkillMastery)
-            .where(SkillMastery.child_id == child.id, SkillMastery.score < pass_score)
+            .where(
+                SkillMastery.child_id == child.id,
+                SkillMastery.score < pass_score,
+                # skills start from zero: a low score only means "weak" once there are enough results
+                SkillMastery.evidence_count >= m.PARAMS["min_evidence_for_secure"],
+            )
             .order_by(SkillMastery.score)
             .limit(5)
         )

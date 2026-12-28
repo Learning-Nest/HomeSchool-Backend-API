@@ -1,7 +1,7 @@
 {
-  "version": "1.0",
+  "version": "2.0",
   "source": "25_PROGRESS_TESTS in the engineering blueprint",
-  "parameters": "24_PROGRESS_RULES",
+  "parameters": "Every skill starts at 0: score += min(1, 0.3 * weight) * (value - score). Activity evidence is evaluated after each full week.",
   "scenarios": [
     {
       "name": "A: counting to 20",
@@ -16,7 +16,7 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 1.0,
+            "alpha": 0.3,
             "score": 0.0,
             "confidence": 0.2,
             "distinct_days": 1,
@@ -33,8 +33,8 @@
             "base_weight": 1.0,
             "factor": 0.7,
             "weight": 0.7,
-            "alpha": 0.35,
-            "score": 0.35,
+            "alpha": 0.21,
+            "score": 0.21,
             "confidence": 0.4,
             "distinct_days": 1,
             "status": "emerging"
@@ -50,8 +50,8 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 0.333333333333,
-            "score": 0.566666666667,
+            "alpha": 0.3,
+            "score": 0.447,
             "confidence": 0.6,
             "distinct_days": 2,
             "status": "developing"
@@ -67,8 +67,8 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 0.25,
-            "score": 0.675,
+            "alpha": 0.3,
+            "score": 0.6129,
             "confidence": 0.8,
             "distinct_days": 3,
             "status": "developing"
@@ -84,8 +84,8 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 0.2,
-            "score": 0.74,
+            "alpha": 0.3,
+            "score": 0.72903,
             "confidence": 1.0,
             "distinct_days": 4,
             "status": "secure"
@@ -101,8 +101,8 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 0.2,
-            "score": 0.592,
+            "alpha": 0.3,
+            "score": 0.510321,
             "confidence": 1.0,
             "distinct_days": 5,
             "status": "developing"
@@ -118,8 +118,8 @@
             "base_weight": 1.5,
             "factor": 1.0,
             "weight": 1.5,
-            "alpha": 0.3,
-            "score": 0.7144,
+            "alpha": 0.45,
+            "score": 0.73067655,
             "confidence": 1.0,
             "distinct_days": 6,
             "status": "secure"
@@ -135,8 +135,8 @@
             "base_weight": 1.0,
             "factor": 0.5,
             "weight": 0.5,
-            "alpha": 0.1,
-            "score": 0.74296,
+            "alpha": 0.15,
+            "score": 0.7710750675,
             "confidence": 1.0,
             "distinct_days": 6,
             "status": "secure"
@@ -157,11 +157,11 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 1.0,
-            "score": 1.0,
+            "alpha": 0.3,
+            "score": 0.3,
             "confidence": 0.2,
             "distinct_days": 1,
-            "status": "developing"
+            "status": "emerging"
           }
         },
         {
@@ -174,8 +174,8 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 0.5,
-            "score": 1.0,
+            "alpha": 0.3,
+            "score": 0.51,
             "confidence": 0.4,
             "distinct_days": 1,
             "status": "developing"
@@ -191,8 +191,8 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 0.333333333333,
-            "score": 1.0,
+            "alpha": 0.3,
+            "score": 0.657,
             "confidence": 0.6,
             "distinct_days": 1,
             "status": "developing"
@@ -208,8 +208,8 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 0.25,
-            "score": 1.0,
+            "alpha": 0.3,
+            "score": 0.7599,
             "confidence": 0.8,
             "distinct_days": 1,
             "status": "developing"
@@ -225,8 +225,8 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 0.2,
-            "score": 1.0,
+            "alpha": 0.3,
+            "score": 0.83193,
             "confidence": 1.0,
             "distinct_days": 1,
             "status": "developing"
@@ -247,8 +247,8 @@
             "base_weight": 0.8,
             "factor": 1.0,
             "weight": 0.8,
-            "alpha": 1.0,
-            "score": 0.3,
+            "alpha": 0.24,
+            "score": 0.072,
             "confidence": 0.2,
             "distinct_days": 1,
             "status": "emerging"
@@ -264,11 +264,11 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 0.5,
-            "score": 0.45,
+            "alpha": 0.3,
+            "score": 0.2304,
             "confidence": 0.4,
             "distinct_days": 2,
-            "status": "developing"
+            "status": "emerging"
           }
         },
         {
@@ -281,8 +281,8 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 0.333333333333,
-            "score": 0.633333333333,
+            "alpha": 0.3,
+            "score": 0.46128,
             "confidence": 0.6,
             "distinct_days": 3,
             "status": "developing"
@@ -298,11 +298,11 @@
             "base_weight": 1.0,
             "factor": 1.0,
             "weight": 1.0,
-            "alpha": 0.25,
-            "score": 0.725,
+            "alpha": 0.3,
+            "score": 0.622896,
             "confidence": 0.8,
             "distinct_days": 4,
-            "status": "secure"
+            "status": "developing"
           }
         }
       ]

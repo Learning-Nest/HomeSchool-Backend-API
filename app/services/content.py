@@ -14,6 +14,8 @@ scripts/sync_contracts.py refreshes the vendored copies; a test fails if they dr
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import re
 from functools import lru_cache
@@ -369,18 +371,90 @@ def _validate_v1(
     return problems
 
 
+# ------------------------------------------------------------------------------------------------ instant check
+# The app tells the child right or wrong straight away (also offline), so each auto-scored step carries its key in a
+# scrambled form. This stops a child reading the answer in the raw data; it is NOT encryption. The server still does
+# all the scoring.
+CHECK_VERSION = 1
+# Share of the marks by the try on which the child got it right; after the last one the answer is shown (score 0).
+TRY_SCORES = (1.0, 0.8, 0.6, 0.4)
+_CHECK_FIELDS = {
+    "single_choice": ("correct",),
+    "multi_choice": ("correct",),
+    "numeric_input": ("answer", "tolerance"),
+    "short_text": ("accepted",),
+    "sequence_order": ("correct_order",),
+    "match_pairs": ("pairs",),
+}
+
+
+def _keystream(salt: str, length: int) -> bytes:
+    out = bytearray()
+    block = 0
+    while len(out) < length:
+        out += hashlib.sha256(f"{salt}:{block}".encode()).digest()
+        block += 1
+    return bytes(out[:length])
+
+
+def check_blob(salt: str, key: dict[str, Any]) -> dict[str, Any]:
+    raw = json.dumps(key, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    data = bytes(a ^ b for a, b in zip(raw, _keystream(salt, len(raw)), strict=True))
+    return {"v": CHECK_VERSION, "salt": salt, "data": base64.b64encode(data).decode("ascii")}
+
+
+def _step_check(slug: str, step: dict[str, Any]) -> dict[str, Any] | None:
+    """The ``check`` entry of one enabled step, or None when the server does not score it."""
+    if not is_scored(step):
+        return None
+    view = _scoring_view(_v2(step))
+    key = {f: view[f] for f in _CHECK_FIELDS[view["type"]] if view.get(f) is not None}
+    if _CHECK_FIELDS[view["type"]][0] not in key:
+        return None
+    return check_blob(f"{slug}:{step['id']}", key)
+
+
+def _has_two_options(step: dict[str, Any]) -> bool:
+    """Two things to choose from, order or match: after one miss only the right answer is left."""
+    s = _v2(step)
+    fields = {
+        "single_choice": ("options",),
+        "multi_choice": ("options",),
+        "sequence_order": ("items",),
+        "match_pairs": ("left", "right"),
+    }.get(s["type"], ())
+    return bool(fields) and all(len(s.get("config", {}).get(f) or []) == 2 for f in fields)
+
+
+def score_tries(step: dict[str, Any], tries: list[Any]) -> float | None:
+    """Score of a step the child could retry: by the first fully right try; 0 if none was right in time.
+    With only two options nothing but the first try counts."""
+    if not tries or not is_scored(step):
+        return None
+    factors = TRY_SCORES[:1] if _has_two_options(step) else TRY_SCORES
+    for factor, answer in zip(factors, tries, strict=False):
+        if score_step(step, answer) == 1.0:
+            return factor
+    return 0.0
+
+
 def public_definition(definition: dict[str, Any]) -> dict[str, Any]:
-    """What the client receives: the v1 wire shape, with every answer key stripped.
+    """What the client receives: the v1 wire shape, with every answer key stripped (only the scrambled ``check``
+    used for instant right/wrong is added).
 
     A v1 document only loses its key fields. A v2 document is projected back to v1: disabled exercises are dropped,
     ``config`` is flattened onto the step, the first hint becomes ``hint``, and ``key``, ``scoring``, ``skills`` per
     step, ``feedback``, ``title``, ``authoring`` and ``schema_version`` are not sent.
     """
+    slug = str(definition.get("slug") or "")
     if schema_version(definition) != SCHEMA_VERSION:
         out = json.loads(json.dumps(definition))
         for step in out.get("steps", []):
+            check = _step_check(slug, step)
             for key in _SECRET_FIELDS:
                 step.pop(key, None)
+            if check:
+                step["check"] = check
         return out
     out = {k: v for k, v in definition.items() if k not in ("schema_version", "authoring", "steps")}
     out["steps"] = []
@@ -403,6 +477,9 @@ def public_definition(definition: dict[str, Any]) -> dict[str, Any]:
             refs = _skill_refs(s.get("skills"))
             if refs:
                 w["skill_code"] = refs[0]["code"]
+        check = _step_check(slug, s)
+        if check:
+            w["check"] = check
         out["steps"].append(w)
     return json.loads(json.dumps(out))
 

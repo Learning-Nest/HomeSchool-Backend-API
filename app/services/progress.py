@@ -6,7 +6,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -101,16 +101,59 @@ def add_evidence(
         db.add(SkillEvidence(**values))
 
 
+def _first_activity_day(db: Session, child_id: uuid.UUID, tz: ZoneInfo) -> date | None:
+    first = db.scalar(
+        select(func.min(SkillEvidence.occurred_at)).where(
+            SkillEvidence.child_id == child_id, SkillEvidence.source == "activity"
+        )
+    )
+    return local_day(first, tz) if first else None
+
+
+def _evaluated(first_day: date | None, tz: ZoneInfo):
+    """SQL condition: evidence that already counts. Parents' own ratings count at once; activity results wait until
+    their week is over."""
+    if first_day is None:
+        return SkillEvidence.source != "activity"
+    cutoff = m.evaluation_cutoff(first_day, now().astimezone(tz).date())
+    return or_(SkillEvidence.source != "activity", SkillEvidence.occurred_at < day_bounds(cutoff, tz))
+
+
+def evaluate_due(db: Session, child: Child) -> None:
+    """Brings the child's skills up to date once a week of activities has ended. Called before skills are read."""
+    db.flush()
+    tz = family_tz(db, child.family_id)
+    counts = dict(
+        db.execute(
+            select(SkillEvidence.skill_code, func.count())
+            .where(SkillEvidence.child_id == child.id, _evaluated(_first_activity_day(db, child.id, tz), tz))
+            .group_by(SkillEvidence.skill_code)
+        ).all()
+    )
+    have = dict(
+        db.execute(
+            select(SkillMastery.skill_code, SkillMastery.evidence_count).where(SkillMastery.child_id == child.id)
+        ).all()
+    )
+    stale = {code for code in counts.keys() | have.keys() if counts.get(code) != have.get(code)}
+    if stale:
+        recompute_mastery(db, child.id, child.family_id, stale)
+
+
 def recompute_mastery(
     db: Session, child_id: uuid.UUID, family_id: uuid.UUID, skill_codes: set[str] | list[str]
 ) -> None:
     """Rebuild skill_mastery for the given skills by replaying the ordered evidence log (idempotent)."""
     db.flush()
+    # one writer per child at a time: two screens opening together must not both insert the same row
+    db.execute(text("select pg_advisory_xact_lock(hashtext(:k))"), {"k": f"mastery:{child_id}"})
     tz = family_tz(db, family_id)
+    first_day = _first_activity_day(db, child_id, tz)
+    counted = _evaluated(first_day, tz)
     for code in sorted(set(skill_codes)):
         rows = db.execute(
-            select(SkillEvidence.value, SkillEvidence.weight, SkillEvidence.occurred_at)
-            .where(SkillEvidence.child_id == child_id, SkillEvidence.skill_code == code)
+            select(SkillEvidence.value, SkillEvidence.weight, SkillEvidence.occurred_at, SkillEvidence.source)
+            .where(SkillEvidence.child_id == child_id, SkillEvidence.skill_code == code, counted)
             .order_by(SkillEvidence.occurred_at, SkillEvidence.created_at, SkillEvidence.id)
         ).all()
         row = db.get(SkillMastery, (child_id, code))
@@ -124,9 +167,12 @@ def recompute_mastery(
         ]
         states = m.replay(items)
         final = states[-1]
-        first_dev = next(
-            (items[i].occurred_at for i, st in enumerate(states) if st.status in ("developing", "secure")), None
-        )
+        reached = next((i for i, st in enumerate(states) if st.status in ("developing", "secure")), None)
+        first_dev = None
+        if reached is not None:
+            first_dev = items[reached].occurred_at
+            if rows[reached].source == "activity":  # it became known when that week was evaluated
+                first_dev = day_bounds(m.evaluation_day(first_day, items[reached].day), tz)
         values = dict(
             family_id=family_id,
             score=final.score,
@@ -163,7 +209,9 @@ def mastery_out(row: SkillMastery, skill: Skill) -> MasteryOut:
     )
 
 
-def child_mastery(db: Session, child_id: uuid.UUID, subject: str | None = None) -> list[MasteryOut]:
+def child_mastery(db: Session, child: Child, subject: str | None = None) -> list[MasteryOut]:
+    evaluate_due(db, child)
+    child_id = child.id
     q = (
         select(SkillMastery, Skill)
         .join(Skill, Skill.code == SkillMastery.skill_code)
@@ -187,6 +235,7 @@ def _levels_upto(db: Session, level_code: str | None) -> list[str] | None:
 
 
 def overview(db: Session, child: Child, range_start: date, range_end: date) -> OverviewOut:
+    evaluate_due(db, child)
     tz = family_tz(db, child.family_id)
     lo, hi = day_bounds(range_start, tz), day_bounds(range_end + timedelta(days=1), tz)
     sess = db.execute(
@@ -299,6 +348,7 @@ def recommendations(
 ) -> list[RecommendationOut]:
     from app.models import Level
 
+    evaluate_due(db, child)
     order = list(db.scalars(select(Level.code).order_by(Level.sort_order)))
     rank = {c: i for i, c in enumerate(order)}
     cutoff = now() - timedelta(days=RECENT_DAYS_EXCLUDED)
@@ -336,8 +386,10 @@ def recommendations(
             r = mastery.get(p)
             if r is not None and r.status in ("developing", "secure"):
                 continue
-            # Never assessed and below the child's level: assumed known until evidence says otherwise.
-            if r is None and child_rank is not None and rank.get(skills[p].level_code, 99) < child_rank:
+            # Below the child's level: assumed known until there is enough evidence to say otherwise. (Every skill
+            # starts from zero, so one or two results do not show a weakness.)
+            unproven = r is None or r.evidence_count < m.PARAMS["min_evidence_for_secure"]
+            if unproven and child_rank is not None and rank.get(skills[p].level_code, 99) < child_rank:
                 continue
             return False
         return True

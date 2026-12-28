@@ -1,8 +1,8 @@
 """Deterministic mastery model (24_PROGRESS_RULES, ADR-017). Pure functions, no database access.
 
-Score update for the k-th evidence item (n = items before it):
-    n == 0 : score = value
-    n  > 0 : alpha = min(1, max(alpha_min, 1 / (n + 1)) * weight);  score += alpha * (value - score)
+Every skill starts from zero and climbs. For each evidence item:
+    alpha = min(1, gain * weight);  score += alpha * (value - score)
+Activity evidence is only evaluated after a full week: see ``evaluation_cutoff``.
 Confidence = min(1, n_after / confidence_full_n).
 Status: not_started | emerging | developing | secure (thresholds below).
 The state is always recomputed by replaying the ordered evidence log, so replays give identical results.
@@ -12,10 +12,11 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 PARAMS = {
-    "alpha_min": 0.2,
+    "gain": 0.3,
+    "evaluation_days": 7,
     "emerging_max": 0.4,
     "secure_min": 0.7,
     "confidence_min": 0.6,
@@ -74,17 +75,26 @@ def replay(items: Sequence[Item]) -> list[State]:
     score = 0.0
     days: set = set()
     for n, it in enumerate(items):
-        if n == 0:
-            alpha = 1.0
-            score = it.value
-        else:
-            alpha = min(1.0, max(PARAMS["alpha_min"], 1.0 / (n + 1)) * it.weight)
-            score = score + alpha * (it.value - score)
+        alpha = min(1.0, PARAMS["gain"] * it.weight)
+        score = score + alpha * (it.value - score)
         days.add(it.day)
         after = n + 1
         conf = min(1.0, after / PARAMS["confidence_full_n"])
         states.append(State(after, score, conf, len(days), status_for(after, score, conf, len(days)), alpha))
     return states
+
+
+def evaluation_cutoff(first_day: date, today: date) -> date:
+    """Activity evidence dated before this day is evaluated. Weeks are counted from the child's first activity:
+    nothing for the first seven days, then one more week of work each seven days."""
+    length = PARAMS["evaluation_days"]
+    return first_day + timedelta(days=max(0, (today - first_day).days // length) * length)
+
+
+def evaluation_day(first_day: date, day: date) -> date:
+    """The day on which activity evidence from ``day`` is first evaluated."""
+    length = PARAMS["evaluation_days"]
+    return first_day + timedelta(days=((day - first_day).days // length + 1) * length)
 
 
 def final_state(items: Sequence[Item]) -> State | None:
