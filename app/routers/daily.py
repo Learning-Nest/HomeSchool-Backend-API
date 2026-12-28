@@ -1,4 +1,4 @@
-"""Daily release endpoints: sync (release today's set if the rules allow), status and pause."""
+"""Daily release endpoints: sync (release today's set if the rules allow), release one more set, status and pause."""
 
 from __future__ import annotations
 
@@ -30,6 +30,20 @@ def sync(child_id: uuid.UUID, actor: CurrentActor, db: DbSession) -> DailySyncOu
     result = daily.sync(
         db, child, actor_user_id=actor.user_id, actor_child_id=actor.child_id, request_id=actor.request_id
     )
+    return _sync_out(db, child, result)
+
+
+@router.post("/children/{child_id}/daily/release-more", response_model=DailySyncOut)
+def release_more(child_id: uuid.UUID, actor: ParentActor, db: DbSession) -> DailySyncOut:
+    """Parent: releases one more set of activities now, even when today's set is already out or not yet finished.
+    Each call releases another set. A paused child, too many unfinished activities, no subscription or nothing left to
+    give still stop it; `reason` says which."""
+    child = load_child(db, actor, child_id, WRITE_ROLES)
+    result = daily.sync(db, child, actor_user_id=actor.user_id, request_id=actor.request_id, extra=True)
+    return _sync_out(db, child, result)
+
+
+def _sync_out(db, child, result) -> DailySyncOut:
     rows = (
         db.execute(
             select(daily.PlanItem, Activity)

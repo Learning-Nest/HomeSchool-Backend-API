@@ -584,6 +584,7 @@ class AssignmentBatch(Base):
     child_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("children.id", ondelete="CASCADE"))
     released_on: Mapped[date] = mapped_column(Date)
     item_count: Mapped[int] = mapped_column(Integer)
+    extra: Mapped[bool] = mapped_column(default=False, server_default="false")  # a parent asked for it
     created_at: Mapped[datetime] = _now()
 
 

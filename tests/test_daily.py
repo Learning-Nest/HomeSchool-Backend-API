@@ -380,3 +380,83 @@ def test_release_preview_matches_what_a_child_would_get(world):
     assert [a["slug"] for a in out["days"][0]["activities"]] == real
     assert out["days"][0]["minutes"] == sum(a["duration_min"] for a in out["days"][0]["activities"])
     assert admin.post("/v1/admin/release-preview", json={"board_code": "NOPE", "grade": "3"}).status_code == 422
+
+
+# ------------------------------------------------------------------------------------------------ one more set
+def more(parent, child_id):
+    r = parent.post(f"/v1/children/{child_id}/daily/release-more")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def day_ids(parent, child, day=DAY0):
+    """The plan's items of one day, in the order shown. (/today goes by the real clock, not the engine's.)"""
+    r = parent.get(f"/v1/children/{child['id']}/plan?week_start={day - timedelta(days=day.weekday())}")
+    return [i["id"] for i in r.json()["items"] if i["scheduled_date"] == str(day)]
+
+
+def test_a_parent_can_release_one_more_set_the_same_day(world, activities):
+    parent, child, headers, _a = world
+    first = sync(parent, child)["released"]
+    finish(parent, headers, child, activities, first)
+    out = more(parent, child["id"])
+    assert out["reason"] == "released" and len(out["released"]) == 4
+    new = [i["id"] for i in out["released"]]
+    assert {i["activity"]["slug"] for i in out["released"]}.isdisjoint({i["activity"]["slug"] for i in first})
+    assert (out["progress"]["done"], out["progress"]["total"]) == (0, 4)
+    assert day_ids(parent, child) == [i["id"] for i in first] + new  # listed after the first set
+    # the child's own screen keeps asking; that releases nothing further and names the newest set
+    again = sync(parent, child)
+    assert again["reason"] == "already_released_today" and [i["id"] for i in again["released"]] == new
+
+
+def test_one_more_set_does_not_wait_for_today_to_be_finished_or_a_school_day(world, today, database):
+    parent, child, _h, _a = world
+    set_policy(database, school_days="{1,2,3,4,5}")
+    sync(parent, child)
+    assert more(parent, child["id"])["reason"] == "released"
+    assert len(day_ids(parent, child)) == 8
+    assert more(parent, child["id"])["reason"] == "no_content"  # nothing left to give
+
+
+def test_one_more_set_on_a_day_with_none_yet_counts_as_that_days_set(world, today, database):
+    parent, child, _h, _a = world
+    today["d"] = DAY0 + timedelta(days=5)  # Saturday
+    set_policy(database, school_days="{1,2,3,4,5}")
+    assert more(parent, child["id"])["reason"] == "released"
+    assert sync(parent, child)["reason"] == "already_released_today"
+    assert len(day_ids(parent, child, today["d"])) == 4
+
+
+def test_the_next_day_is_judged_on_the_extra_set(world, today, activities):
+    parent, child, headers, _a = world
+    finish(parent, headers, child, activities, sync(parent, child)["released"])
+    extra = more(parent, child["id"])["released"]
+    today["d"] += timedelta(days=1)
+    assert sync(parent, child)["reason"] == "below_threshold"
+    finish(parent, headers, child, activities, extra[:3])
+    assert sync(parent, child)["reason"] == "no_content"  # past the threshold; all eight are now given
+
+
+def test_one_more_set_respects_the_pause_and_the_open_limit(world, database):
+    parent, child, _h, _a = world
+    sync(parent, child)
+    set_policy(database, max_open_items=4)
+    assert more(parent, child["id"])["reason"] == "too_many_open"
+    set_policy(database, max_open_items=10)
+    r = parent.put(f"/v1/children/{child['id']}/daily/pause", json={"paused_until": str(DAY0)})
+    assert r.status_code == 200
+    assert more(parent, child["id"])["reason"] == "paused"
+
+
+def test_one_more_set_is_for_the_childs_own_parents_only(world, make_parent):
+    parent, child, headers, _a = world
+    url = f"/v1/children/{child['id']}/daily/release-more"
+    assert parent.client.post(url, headers=headers).status_code == 403  # the child's token
+    assert make_parent().post(url).status_code == 404
+
+
+def test_one_more_set_does_nothing_for_parent_planned_families(make_parent):
+    parent = make_parent()
+    child = parent.add_child(board_code=None, grade=None)
+    assert more(parent, child["id"])["reason"] == "not_system_mode"
