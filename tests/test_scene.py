@@ -21,6 +21,8 @@ ANSWERS = {
     "q5": [["l1", "r1"], ["l2", "r2"]],
     "q6": "cat",
     "q7": "cow",
+    "q8": ["i1", "i2", "i3"],
+    "q9": 5,
 }
 
 
@@ -308,3 +310,82 @@ def test_published_scene_activity_reaches_the_app_and_scores(make_admin, parent)
     assert '"scene"' in json.dumps(s) and '"accepted"' not in json.dumps(s)
     done = parent.post(f"/v1/sessions/{s['id']}/submit", json={"answers": ANSWERS, "duration_sec": 90})
     assert done.status_code == 200, done.text
+
+
+# ------------------------------------------------------------------------------------------------ put in order
+@pytest.mark.parametrize("breakage", ["missing", "duplicate", "unknown"])
+def test_every_item_to_order_has_exactly_one_picture(breakage):
+    def change(s, _):
+        actors = scene(s, "q8")["actors"]
+        if breakage == "missing":
+            actors.pop()
+        elif breakage == "duplicate":
+            actors[1]["ref"] = actors[0]["ref"]
+        else:
+            actors[0]["ref"] = "i9"
+
+    rejected(change, "exactly one 'draggable'")
+
+
+@pytest.mark.parametrize("n,ok", [(8, True), (9, False)])
+def test_ordering_item_limit(n, ok):
+    def change(s, _):
+        s["q8"]["config"]["items"] = [{"id": f"i{k}", "label": str(k)} for k in range(n)]
+        s["q8"]["key"]["correct_order"] = [f"i{k}" for k in range(n)]
+        scene(s, "q8")["actors"] = [{"id": f"a{k}", "role": "draggable", "label": str(k), "ref": f"i{k}"} for k in range(n)]
+
+    assert (check(change) == []) is ok
+
+
+# ------------------------------------------------------------------------------------------------ story sums
+def story(operation, counts, answer, **extra):
+    def change(s, _):
+        sc = scene(s, "q9")
+        sc["story"] = {"operation": operation, **extra}
+        sc["actors"] = [{"id": f"a{k}", "role": "counted", "label": "apple", "count": c} for k, c in enumerate(counts)]
+        s["q9"]["key"]["answer"] = answer
+
+    return change
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        story("add", [1, 1], 2),
+        story("add", [3, 2, 4], 9),
+        story("add", [12, 12], 24),
+        story("take_away", [5], 3, take=2),
+        story("take_away", [5], 0, take=5),
+        story("equal_groups", [4], 12, groups=3),
+        story("equal_groups", [4], 24, groups=6),
+    ],
+)
+def test_valid_stories(change):
+    assert check(change) == []
+
+
+@pytest.mark.parametrize(
+    "change,expect",
+    [
+        (story("add", [3, 2], 6), "comes to 5"),
+        (story("add", [5], 5), "2 or 3"),
+        (story("add", [1, 1, 1, 1], 4), "2 or 3"),
+        (story("add", [12, 12, 1], 25), "at most 24"),
+        (story("take_away", [3], 0, take=4), "cannot take"),
+        (story("take_away", [5, 2], 3, take=2), "exactly one 'counted'"),
+        (story("take_away", [5], 2, take=2), "comes to 3"),
+        (story("equal_groups", [5], 25, groups=5), "at most 24"),
+        (story("equal_groups", [4], 7, groups=3), "comes to 12"),
+    ],
+)
+def test_stories_that_disagree_are_refused(change, expect):
+    rejected(change, expect)
+
+
+def test_a_story_allows_no_tolerance():
+    rejected(lambda s, _: s["q9"]["key"].update(tolerance=1), "tolerance 0")
+
+
+def test_order_and_story_steps_offer_instant_checks():
+    sent = {s["id"]: s for s in content.public_definition(DOC)["steps"]}
+    assert "check" in sent["q8"] and "check" in sent["q9"]

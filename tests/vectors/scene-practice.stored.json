@@ -458,6 +458,123 @@
           "Try again slowly."
         ]
       }
+    },
+    {
+      "id": "q8",
+      "type": "sequence_order",
+      "prompt": "Put them in order, smallest first.",
+      "config": {
+        "items": [
+          {
+            "id": "i1",
+            "label": "ant"
+          },
+          {
+            "id": "i2",
+            "label": "cat"
+          },
+          {
+            "id": "i3",
+            "label": "cow"
+          }
+        ],
+        "scene": {
+          "scene_version": 1,
+          "template": "put_in_order",
+          "layout": "number_line",
+          "line": {
+            "start": "smallest",
+            "end": "biggest"
+          },
+          "actors": [
+            {
+              "id": "a1",
+              "role": "draggable",
+              "label": "ant",
+              "ref": "i1"
+            },
+            {
+              "id": "a2",
+              "role": "draggable",
+              "label": "cat",
+              "ref": "i2"
+            },
+            {
+              "id": "a3",
+              "role": "draggable",
+              "label": "cow",
+              "ref": "i3"
+            }
+          ]
+        }
+      },
+      "key": {
+        "correct_order": [
+          "i1",
+          "i2",
+          "i3"
+        ]
+      },
+      "scoring": {
+        "mode": "auto"
+      },
+      "skills": [
+        {
+          "code": "MAT.NUM.COUNT20",
+          "weight": 1
+        }
+      ],
+      "feedback": {
+        "hints": [
+          "Try again slowly."
+        ]
+      }
+    },
+    {
+      "id": "q9",
+      "type": "numeric_input",
+      "prompt": "There are 3 apples. 2 more come. How many in all?",
+      "config": {
+        "scene": {
+          "scene_version": 1,
+          "template": "story_math",
+          "story": {
+            "operation": "add"
+          },
+          "actors": [
+            {
+              "id": "a1",
+              "role": "counted",
+              "label": "apple",
+              "count": 3
+            },
+            {
+              "id": "a2",
+              "role": "counted",
+              "label": "apple",
+              "count": 2
+            }
+          ]
+        }
+      },
+      "key": {
+        "answer": 5,
+        "tolerance": 0
+      },
+      "scoring": {
+        "mode": "auto"
+      },
+      "skills": [
+        {
+          "code": "MAT.NUM.COUNT20",
+          "weight": 1
+        }
+      ],
+      "feedback": {
+        "hints": [
+          "Try again slowly."
+        ]
+      }
     }
   ]
 }

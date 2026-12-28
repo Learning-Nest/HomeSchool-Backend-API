@@ -1021,7 +1021,8 @@
                         "properties": {
                           "template": {
                             "enum": [
-                              "count_and_tap"
+                              "count_and_tap",
+                              "story_math"
                             ]
                           }
                         }
@@ -1427,6 +1428,22 @@
                     },
                     "minItems": 2,
                     "maxItems": 8
+                  },
+                  "scene": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/scene"
+                      },
+                      {
+                        "properties": {
+                          "template": {
+                            "enum": [
+                              "put_in_order"
+                            ]
+                          }
+                        }
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -2587,6 +2604,8 @@
             "pick_all",
             "drag_to_target",
             "sort_into_groups",
+            "put_in_order",
+            "story_math",
             "word_search"
           ]
         },
@@ -2596,7 +2615,8 @@
             "row",
             "grid",
             "bins_bottom",
-            "two_sides"
+            "two_sides",
+            "number_line"
           ]
         },
         "background": {
@@ -2754,6 +2774,104 @@
               ]
             }
           }
+        },
+        "line": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start",
+            "end"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "end": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          "description": "put_in_order on a number line: what the two ends mean, e.g. smallest and biggest."
+        },
+        "story": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation"
+          ],
+          "properties": {
+            "operation": {
+              "enum": [
+                "add",
+                "take_away",
+                "equal_groups"
+              ]
+            },
+            "take": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "groups": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 6
+            }
+          },
+          "description": "story_math: what happens to the counted pictures.",
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "operation": {
+                    "const": "take_away"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              },
+              "then": {
+                "required": [
+                  "take"
+                ]
+              },
+              "else": {
+                "not": {
+                  "required": [
+                    "take"
+                  ]
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "operation": {
+                    "const": "equal_groups"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              },
+              "then": {
+                "required": [
+                  "groups"
+                ]
+              },
+              "else": {
+                "not": {
+                  "required": [
+                    "groups"
+                  ]
+                }
+              }
+            }
+          ]
         }
       },
       "description": "Optional interactive presentation of this exercise. It never changes the answer format or scoring; an app that does not know it shows the normal exercise. Sent to the app: never put answer keys here.",
@@ -2847,6 +2965,94 @@
               ]
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "template": {
+                "const": "story_math"
+              }
+            },
+            "required": [
+              "template"
+            ]
+          },
+          "then": {
+            "required": [
+              "story"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "story"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "line"
+            ]
+          },
+          "then": {
+            "required": [
+              "layout"
+            ],
+            "properties": {
+              "template": {
+                "const": "put_in_order"
+              },
+              "layout": {
+                "const": "number_line"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "layout": {
+                "const": "number_line"
+              }
+            },
+            "required": [
+              "layout"
+            ]
+          },
+          "then": {
+            "properties": {
+              "template": {
+                "const": "put_in_order"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "template": {
+                "const": "count_and_tap"
+              }
+            },
+            "required": [
+              "template"
+            ]
+          },
+          "then": {
+            "properties": {
+              "actors": {
+                "items": {
+                  "properties": {
+                    "count": {
+                      "minimum": 2
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -2884,7 +3090,7 @@
         },
         "count": {
           "type": "integer",
-          "minimum": 2,
+          "minimum": 1,
           "maximum": 12,
           "description": "counted only: how many times the picture is shown."
         },

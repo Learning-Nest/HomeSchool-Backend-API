@@ -1,8 +1,8 @@
 """Rules for ``config.scene`` that JSON Schema cannot express: a scene must agree with its step's options and key.
 
 A scene only changes how a step is shown. The answer it produces has the step's own format, so scoring is unchanged.
-It is sent to the app, so it never carries a key. Two kinds of answer are visible in it by design: how many counted
-pictures there are, and the words of a word search.
+It is sent to the app, so it never carries a key. Some answers are visible in it by design: how many counted pictures
+there are (and so the result of a story sum), and the words of a word search.
 """
 
 from __future__ import annotations
@@ -13,6 +13,8 @@ from typing import Any
 _DIRECTIONS = {"right": (0, 1), "down": (1, 0), "down_right": (1, 1)}
 MAX_CHOICES = 8
 MAX_PAIRS = 5
+MAX_ORDER_ITEMS = 8
+MAX_STORY_PICTURES = 24
 
 
 def _fold(text: str) -> str:
@@ -86,6 +88,42 @@ def _matching(step: dict[str, Any], actors: list[dict[str, Any]]) -> list[str]:
     return out
 
 
+def _ordering(step: dict[str, Any], actors: list[dict[str, Any]]) -> list[str]:
+    ids = [i["id"] for i in step["config"].get("items", [])]
+    out = _only_roles(actors, "draggable") + _refs(actors, "draggable", ids, "item")
+    if len(ids) > MAX_ORDER_ITEMS:
+        out.append(f"an ordering scene can show at most {MAX_ORDER_ITEMS} items")
+    return out
+
+
+def _story(step: dict[str, Any], scene: dict[str, Any]) -> list[str]:
+    actors, story = scene["actors"], scene["story"]
+    out = _only_roles(actors, "counted")
+    counts = [a["count"] for a in actors if a["role"] == "counted"]
+    operation = story["operation"]
+    if operation == "add":
+        if not 2 <= len(counts) <= 3:
+            return out + ["an add story needs 2 or 3 'counted' pictures, one per group"]
+        result = shown = sum(counts)
+    else:
+        if len(counts) != 1:
+            return out + [f"a {operation} story needs exactly one 'counted' picture"]
+        if operation == "take_away":
+            if story["take"] > counts[0]:
+                return out + [f"cannot take {story['take']} away from {counts[0]}"]
+            result, shown = counts[0] - story["take"], counts[0]
+        else:
+            result = shown = counts[0] * story["groups"]
+    if shown > MAX_STORY_PICTURES:
+        out.append(f"a story can show at most {MAX_STORY_PICTURES} pictures")
+    key = step.get("key", {})
+    if result != key.get("answer"):
+        out.append(f"the story comes to {result} but key.answer is {key.get('answer')}")
+    if key.get("tolerance", 0) != 0:
+        out.append("a story scene needs key.tolerance 0")
+    return out
+
+
 def _spells(cells: list[list[str]], entry: dict[str, Any]) -> bool:
     """True when whole cells, read from (row, col) in the given direction, spell the word."""
     dr, dc = _DIRECTIONS[entry["direction"]]
@@ -148,6 +186,10 @@ def scene_problems(definition: dict[str, Any]) -> list[str]:
             found += _sorting(step, scene)
         elif template == "drag_to_target":
             found += _matching(step, actors)
+        elif template == "put_in_order":
+            found += _ordering(step, actors)
+        elif template == "story_math":
+            found += _story(step, scene)
         elif template == "word_search":
             found += _word_search(step, scene, steps)
             for w in scene["words"]:
