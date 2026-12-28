@@ -1080,6 +1080,7 @@ class ReleasePolicyIn(BaseModel):
     revision_open_cap: int = Field(default=5, ge=0, le=50)
     revision_cooldown_days: int = Field(default=1, ge=0, le=60)
     child_daily_practice_limit: int = Field(default=3, ge=0, le=20)
+    one_set_per_day: bool = True  # off: the next set comes as soon as the threshold is met, also on the same day
 
     @field_validator("school_days")
     @classmethod

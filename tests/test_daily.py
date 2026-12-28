@@ -460,3 +460,29 @@ def test_one_more_set_does_nothing_for_parent_planned_families(make_parent):
     parent = make_parent()
     child = parent.add_child(board_code=None, grade=None)
     assert more(parent, child["id"])["reason"] == "not_system_mode"
+
+
+# ------------------------------------------------------------------------------------------ several sets a day
+def test_with_one_set_per_day_off_the_next_set_comes_as_soon_as_the_last_is_done(world, database, activities):
+    parent, child, headers, _a = world
+    set_policy(database, one_set_per_day=False, set_max_activities=2)
+    first = sync(parent, child)["released"]
+    assert len(first) == 2
+    assert sync(parent, child)["reason"] == "below_threshold"  # asking again releases nothing
+    finish(parent, headers, child, activities, first)
+    second = sync(parent, child)
+    assert second["reason"] == "released"
+    assert {i["id"] for i in second["released"]}.isdisjoint({i["id"] for i in first})
+    finish(parent, headers, child, activities, second["released"])
+    assert sync(parent, child)["reason"] == "released"
+    assert len(day_ids(parent, child)) == 6  # all three sets are listed for the day
+    set_policy(database, one_set_per_day=True)
+    assert sync(parent, child)["reason"] == "already_released_today"
+
+
+def test_the_setting_is_saved_and_defaults_to_one_a_day(make_admin):
+    admin = make_admin("super_admin")
+    assert admin.get("/v1/admin/release-policies").json()[0]["one_set_per_day"] is True
+    r = admin.put("/v1/admin/release-policies", json={"one_set_per_day": False})
+    assert r.status_code == 200 and r.json()["one_set_per_day"] is False
+    assert admin.get("/v1/admin/release-policies").json()[0]["one_set_per_day"] is False

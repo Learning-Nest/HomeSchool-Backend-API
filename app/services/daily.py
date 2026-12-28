@@ -3,7 +3,8 @@
 How it works (all of it runs inside the request that asks for it, so no scheduler is needed):
 
 * A child follows one *track* per textbook of the family's standard (board + grade). Tracks are `child_books` rows.
-* Once per local day, `sync` decides whether to release a new *set*. A set is released when
+* `sync` decides whether to release a new *set*: one per local day, or, with the setting `one_set_per_day` off, as many
+  as the rules below allow. A set is released when
     - the child has no set yet, or at least `release_threshold` (default 70 %) of the last set is done (finished or skipped),
     - and the child is not carrying too many open activities (`max_open_items`),
     - and the day is a school day and the child is not paused.
@@ -74,6 +75,7 @@ class Policy:
     revision_open_cap: int = 5
     revision_cooldown_days: int = 1
     child_daily_practice_limit: int = 3
+    one_set_per_day: bool = True
 
 
 def _policy_of(row: ReleasePolicy) -> Policy:
@@ -87,6 +89,7 @@ def _policy_of(row: ReleasePolicy) -> Policy:
         revision_open_cap=row.revision_open_cap,
         revision_cooldown_days=row.revision_cooldown_days,
         child_daily_practice_limit=row.child_daily_practice_limit,
+        one_set_per_day=row.one_set_per_day,
     )
 
 
@@ -314,7 +317,8 @@ def sync(
     request_id: str | None = None,
     extra: bool = False,
 ) -> SyncResult:
-    """Releases today's set when the rules allow it. Safe to call as often as you like: one set at most per local day.
+    """Releases the next set when the rules allow it. Safe to call as often as you like: one set at most per local day,
+    or, with `one_set_per_day` off, a further one only once the newest set is done far enough.
     With `extra` (a parent's request) each call releases one more set, so it is not safe to repeat."""
     family = db.get(Family, child.family_id)
     policy = effective_policy(db, child.board_code, child.grade)
@@ -334,7 +338,7 @@ def sync(
         .order_by(AssignmentBatch.created_at.desc())
         .limit(1)
     )
-    if todays is not None and not extra:
+    if todays is not None and not extra and policy.one_set_per_day:
         items = list(db.scalars(select(PlanItem).where(PlanItem.batch_id == todays.id).order_by(PlanItem.position)))
         return SyncResult("already_released_today", items, policy)
     if child.paused_until is not None and today <= child.paused_until:

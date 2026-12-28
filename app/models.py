@@ -604,6 +604,7 @@ class ReleasePolicy(Base):
     revision_open_cap: Mapped[int] = mapped_column(Integer, default=5)
     revision_cooldown_days: Mapped[int] = mapped_column(Integer, default=1)
     child_daily_practice_limit: Mapped[int] = mapped_column(Integer, default=3)
+    one_set_per_day: Mapped[bool] = mapped_column(default=True, server_default="true")
     updated_at: Mapped[datetime] = _now()
 
 
