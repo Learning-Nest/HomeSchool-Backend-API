@@ -107,6 +107,7 @@ def _deliver_msg91(phone: str, code: str, s: Settings) -> None:
             "template_id": s.msg91_template_id,
             "mobile": phone.lstrip("+"),  # MSG91 expects "<country code><number>", no leading +
             "otp": code,
+            "otp_length": len(code),  # MSG91 assumes 4 digits when this is left out
             "otp_expiry": s.otp_ttl_minutes,
         }
     )
