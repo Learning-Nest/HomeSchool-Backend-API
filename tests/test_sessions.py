@@ -2,10 +2,11 @@ import json
 import uuid
 from datetime import date, timedelta
 
+import pytest
 from sqlalchemy import text
 
 from app.security import now
-from tests.helpers import DEFS, complete, correct_answers, start
+from tests.helpers import DEFS, complete, correct_answers, start, week_passes
 
 
 def test_start_is_idempotent_and_hides_answer_keys(parent, activities):
@@ -20,7 +21,7 @@ def test_start_is_idempotent_and_hides_answer_keys(parent, activities):
     assert r1.json()["activity_definition"]["steps"]
 
 
-def test_full_session_flow_scores_on_the_server_and_builds_mastery(parent, activities):
+def test_full_session_flow_scores_on_the_server_and_builds_mastery(parent, activities, database):
     kid = parent.add_child("K", "L1")
     a = activities["count-the-dogs"]
     steps = [s for s in DEFS["count-the-dogs"]["steps"] if s["type"] == "single_choice"]
@@ -34,10 +35,12 @@ def test_full_session_flow_scores_on_the_server_and_builds_mastery(parent, activ
     res = r.json()["result"]
     assert r.json()["status"] == "submitted" and res["score"] == 1.0 and res["scored_steps"] == len(steps)
     assert res["independence"] == "independent" and res["skills"] == ["MAT.NUM.COUNT20"]
+    assert parent.get(f"/v1/children/{kid['id']}/mastery").json() == []  # not rated until the week is over
+    week_passes(database)
     m = {x["skill_code"]: x for x in parent.get(f"/v1/children/{kid['id']}/mastery").json()}["MAT.NUM.COUNT20"]
-    # perfect answers on ONE day: high score and confidence, but not "secure" (needs two distinct days)
+    # perfect answers on ONE day: the score has climbed from zero, but not "secure" (needs two distinct days)
     assert (
-        m["score"] == 1.0
+        m["score"] == pytest.approx(1 - 0.7 ** len(steps), abs=1e-4)
         and m["evidence_count"] == len(steps)
         and m["distinct_days"] == 1
         and m["status"] == "developing"
@@ -80,7 +83,7 @@ def test_hints_and_parent_help_lower_the_weight_of_evidence(parent, activities, 
         }
 
 
-def test_wrong_answers_give_emerging(parent, activities):
+def test_wrong_answers_give_emerging(parent, activities, database):
     kid = parent.add_child("K", "L1")
     steps = {s["id"] for s in DEFS["count-the-dogs"]["steps"] if s["type"] == "single_choice"}
     r = complete(
@@ -91,6 +94,7 @@ def test_wrong_answers_give_emerging(parent, activities):
         correct_answers("count-the-dogs", wrong=steps),
     )
     assert r.json()["result"]["score"] == 0.0
+    week_passes(database)
     m = parent.get(f"/v1/children/{kid['id']}/mastery").json()[0]
     assert m["status"] == "emerging" and m["score"] == 0.0
 
@@ -136,12 +140,13 @@ def test_parent_review_adds_evidence_and_can_be_repeated(parent, activities, dat
         and r.json()["result"]["reviewed"] == {"s3": "with_help"}
     )
     skill = next(s for s in DEFS["kitchen-counting"]["steps"] if s["id"] == "s3")["skills"][0]["code"]
+    week_passes(database)
     m = {x["skill_code"]: x for x in parent.get(f"/v1/children/{kid['id']}/mastery").json()}
     # s2 now credits only MAT.NUM.COUNT20, so the review is the one piece of evidence for this skill
-    assert m[skill]["score"] == 0.6 and m[skill]["evidence_count"] == 1
+    assert m[skill]["score"] == pytest.approx(0.18) and m[skill]["evidence_count"] == 1
     parent.post(f"/v1/sessions/{sid}/review", json={"ratings": {"s3": "independent"}})  # the parent changes their mind
     m = {x["skill_code"]: x for x in parent.get(f"/v1/children/{kid['id']}/mastery").json()}
-    assert m[skill]["score"] == 1.0 and m[skill]["evidence_count"] == 1  # replaced, not duplicated
+    assert m[skill]["score"] == pytest.approx(0.3) and m[skill]["evidence_count"] == 1  # replaced, not duplicated
 
 
 def test_review_requires_a_submitted_session(parent, activities):

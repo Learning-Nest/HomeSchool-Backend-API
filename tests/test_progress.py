@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import text
 
 from app.security import now
-from tests.helpers import complete, correct_answers
+from tests.helpers import complete, correct_answers, week_passes
 
 SKILL = "MAT.NUM.COUNT20"
 
@@ -26,11 +26,11 @@ def test_baseline_sets_a_starting_point_and_never_overwrites_history(parent, act
         },
     )
     assert r.status_code == 201 and sorted(r.json()["recorded"]) == sorted([SKILL, "PHY.GROSS.BALL"])
-    assert _mastery(parent, kid)["score"] == 0.6
+    assert _mastery(parent, kid)["score"] == pytest.approx(0.6 * 0.3 * 0.8)  # climbs from zero
     again = parent.post(
         f"/v1/children/{kid['id']}/baseline", json={"ratings": [{"skill_code": SKILL, "rating": "trying"}]}
     ).json()
-    assert again == {"recorded": [], "skipped": [SKILL]} and _mastery(parent, kid)["score"] == 0.6
+    assert again == {"recorded": [], "skipped": [SKILL]} and _mastery(parent, kid)["score"] == pytest.approx(0.144)
     assert (
         parent.post(
             f"/v1/children/{kid['id']}/baseline", json={"ratings": [{"skill_code": "NOPE.X.Y", "rating": "trying"}]}
@@ -56,10 +56,10 @@ def test_observations_use_the_rating_scale_and_keep_a_note(parent, database):
     kid = parent.add_child("K", "L1")
     url = f"/v1/children/{kid['id']}/observations"
     r = parent.post(url, json={"skill_code": SKILL, "rating": "trying", "note": "counted to 12 today"})
-    assert r.status_code == 201 and r.json()["mastery"]["score"] == 0.3 and r.json()["mastery"]["status"] == "emerging"
+    assert r.status_code == 201 and r.json()["mastery"]["score"] == pytest.approx(0.09) and r.json()["mastery"]["status"] == "emerging"
     r = parent.post(url, json={"skill_code": SKILL, "rating": "independent"})
-    # second item: alpha = max(0.2, 1/2) = 0.5 -> 0.3 + 0.5 * (1.0 - 0.3) = 0.65
-    assert r.json()["mastery"]["score"] == pytest.approx(0.65) and r.json()["mastery"]["status"] == "developing"
+    # second item: 0.09 + 0.3 * (1.0 - 0.09) = 0.363, still below the 0.4 line
+    assert r.json()["mastery"]["score"] == pytest.approx(0.363) and r.json()["mastery"]["status"] == "emerging"
     assert parent.post(url, json={"skill_code": "NOPE.X.Y", "rating": "trying"}).status_code == 422
     with database["admin"].connect() as c:
         assert (
@@ -96,7 +96,7 @@ def test_needs_revisit_after_30_quiet_days(parent, database):
     assert _mastery(parent, kid)["needs_revisit"] is True
 
 
-def test_overview_metrics(parent, activities):
+def test_overview_metrics(parent, activities, database):
     kid = parent.add_child("K", "L1")
     a = activities["count-the-dogs"]  # planned 10 minutes
     today = now().astimezone(ZoneInfo("Asia/Kolkata")).date()
@@ -112,6 +112,9 @@ def test_overview_metrics(parent, activities):
     assert r1.status_code == 200, r1.text
     r2 = complete(parent.client, parent.headers, kid["id"], a, duration=600, assist=True)
     assert r2.status_code == 200, r2.text
+    early = parent.get(f"/v1/children/{kid['id']}/progress/overview").json()
+    assert early["new_skills"] == 0 and early["activities"] == 2  # results count at once, skills after a week
+    week_passes(database)
     o = parent.get(f"/v1/children/{kid['id']}/progress/overview").json()
     assert o["activities"] == 2
     assert o["minutes"] == 30 + 10  # min(1666 min, 3 x 10) + min(10, 30)
@@ -120,7 +123,7 @@ def test_overview_metrics(parent, activities):
     assert (o["week_done"], o["week_planned"]) == (1, 2)
     assert o["streak"] == 1
     maths = next(s for s in o["subjects"] if s["subject_code"] == "MAT")
-    assert maths["started"] == 1 and maths["progress_pct"] == 100 and maths["total"] >= 1
+    assert maths["started"] == 1 and maths["progress_pct"] == round(100 * (1 - 0.7**5 * 0.85**5)) and maths["total"] >= 1
     english = next(s for s in o["subjects"] if s["subject_code"] == "ENG")
     assert english["progress_pct"] is None and english["started"] == 0
 

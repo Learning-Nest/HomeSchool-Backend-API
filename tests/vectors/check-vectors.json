@@ -1,0 +1,265 @@
+{
+ "version": 1,
+ "note": "Instant right/wrong: check.data = base64(XOR(utf8(key json), sha256(salt:0)||sha256(salt:1)||...)). Shared by backend and app.",
+ "cases": [
+  {
+   "name": "0-single_choice",
+   "type": "single_choice",
+   "key": {
+    "correct": [
+     "b"
+    ]
+   },
+   "check": {
+    "v": 1,
+    "salt": "demo-activity:s0",
+    "data": "BEBp8e+dJWcGiCzWpfZrXsQ="
+   },
+   "right": [
+    "b"
+   ],
+   "wrong": [
+    "a",
+    "c",
+    ""
+   ]
+  },
+  {
+   "name": "1-multi_choice",
+   "type": "multi_choice",
+   "key": {
+    "correct": [
+     "a",
+     "c"
+    ]
+   },
+   "check": {
+    "v": 1,
+    "salt": "demo-activity:s1",
+    "data": "KP1o8Gasvq+/c0Lx4N0+eZsMof4z"
+   },
+   "right": [
+    [
+     "a",
+     "c"
+    ],
+    [
+     "c",
+     "a"
+    ]
+   ],
+   "wrong": [
+    [
+     "a"
+    ],
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    []
+   ]
+  },
+  {
+   "name": "2-numeric_input",
+   "type": "numeric_input",
+   "key": {
+    "answer": 7,
+    "tolerance": 0
+   },
+   "check": {
+    "v": 1,
+    "salt": "demo-activity:s2",
+    "data": "w5/tOrwfJCc2AQygfSYbCZjTuDsxudChbeQ="
+   },
+   "right": [
+    7,
+    "7",
+    7.0
+   ],
+   "wrong": [
+    6,
+    8,
+    "seven",
+    ""
+   ]
+  },
+  {
+   "name": "3-numeric_input",
+   "type": "numeric_input",
+   "key": {
+    "answer": 2.5,
+    "tolerance": 0.1
+   },
+   "check": {
+    "v": 1,
+    "salt": "demo-activity:s3",
+    "data": "ixcSCRe6aq0S2TJyqbHyyz+4EODaZHBRgY2xn9eq"
+   },
+   "right": [
+    2.45,
+    2.5,
+    2.55
+   ],
+   "wrong": [
+    2.3,
+    2.7
+   ]
+  },
+  {
+   "name": "4-short_text",
+   "type": "short_text",
+   "key": {
+    "accepted": [
+     "Cat",
+     "the cat"
+    ]
+   },
+   "check": {
+    "v": 1,
+    "salt": "demo-activity:s4",
+    "data": "K6JAOZ8mGphrMxsecYcESRnDp//wYUDl2Lkgbt6q"
+   },
+   "right": [
+    "cat",
+    "  CAT ",
+    "The Cat"
+   ],
+   "wrong": [
+    "cats",
+    "dog",
+    ""
+   ]
+  },
+  {
+   "name": "5-short_text",
+   "type": "short_text",
+   "key": {
+    "accepted": [
+     "बिल्ली"
+    ]
+   },
+   "check": {
+    "v": 1,
+    "salt": "demo-activity:s5",
+    "data": "wip3Y2cn1My7zwK+KdP88oXGC0OyCFUc3tdlEWe60E4UM2c="
+   },
+   "right": [
+    "बिल्ली",
+    " बिल्ली "
+   ],
+   "wrong": [
+    "कुत्ता"
+   ]
+  },
+  {
+   "name": "6-sequence_order",
+   "type": "sequence_order",
+   "key": {
+    "correct_order": [
+     "x",
+     "y",
+     "z"
+    ]
+   },
+   "check": {
+    "v": 1,
+    "salt": "demo-activity:s6",
+    "data": "6vYr+KV9f5a6nyvHJsQCa9U9Cf8WvvJB31JBQcHTOA=="
+   },
+   "right": [
+    [
+     "x",
+     "y",
+     "z"
+    ]
+   ],
+   "wrong": [
+    [
+     "z",
+     "y",
+     "x"
+    ],
+    [
+     "x",
+     "y"
+    ]
+   ]
+  },
+  {
+   "name": "7-match_pairs",
+   "type": "match_pairs",
+   "key": {
+    "pairs": [
+     [
+      "l1",
+      "r1"
+     ],
+     [
+      "l2",
+      "r2"
+     ]
+    ]
+   },
+   "check": {
+    "v": 1,
+    "salt": "demo-activity:s7",
+    "data": "O99IArc31DyGPRCv6rc/55Y/dBFxvrOy2y+YHg9oCQTLIvs="
+   },
+   "right": [
+    [
+     [
+      "l1",
+      "r1"
+     ],
+     [
+      "l2",
+      "r2"
+     ]
+    ],
+    [
+     [
+      "l2",
+      "r2"
+     ],
+     [
+      "l1",
+      "r1"
+     ]
+    ]
+   ],
+   "wrong": [
+    [
+     [
+      "l1",
+      "r2"
+     ],
+     [
+      "l2",
+      "r1"
+     ]
+    ],
+    [
+     [
+      "l1",
+      "r1"
+     ]
+    ],
+    [
+     [
+      "l1",
+      "r1"
+     ],
+     [
+      "l2",
+      "r2"
+     ],
+     [
+      "l3",
+      "r3"
+     ]
+    ]
+   ]
+  }
+ ]
+}

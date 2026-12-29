@@ -22,7 +22,7 @@ from app.schemas import AssetOut
 from app.security import now
 from app.services import picture_library
 from app.services.events import record_activity_event
-from app.services.images import blob_path, collect_image_refs, process_image, sha256_hex
+from app.services.images import blob_path, collect_image_refs, image_limits, process_image, sha256_hex
 from app.services.storage import LocalStorage, get_storage, storage_ready
 
 router = APIRouter(tags=["assets"])
@@ -83,7 +83,8 @@ async def upload_asset(
             Asset.activity_id == a.id, Asset.deleted_at.is_(None)
         )
     ).one()
-    if live[0] >= s.asset_max_per_activity or live[1] + len(data) > s.asset_max_bytes_per_activity:
+    max_images, max_bytes = image_limits(a.definition)
+    if live[0] >= max_images or live[1] + len(data) > max_bytes:
         raise ApiError(413, "asset_too_large", "This activity has reached its image limit. Remove an image first.")
     path = blob_path(a.id, digest)
     get_storage().put(path, data, "image/webp")

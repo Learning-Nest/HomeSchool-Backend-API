@@ -121,6 +121,8 @@ def test_public_definition_of_v2_is_the_legacy_wire_shape_without_secrets():
         assert secret not in wire
     assert [s["id"] for s in pub["steps"]] == ["intro", "q1", "q2", "chk"]  # the disabled exercise is gone
     intro, q1, q2, chk = pub["steps"]
+    assert {q1.pop("check")["salt"], q2.pop("check")["salt"]} == {"mixed-practice:q1", "mixed-practice:q2"}
+    assert "check" not in intro and "check" not in chk
     assert intro == {"id": "intro", "type": "instruction", "text": "Let's count and add."}
     assert q1 == {"id": "q1", "type": "single_choice", "prompt": "How many?", "options": OPTS, "hint": "Count slowly."}
     assert q2 == {"id": "q2", "type": "numeric_input", "prompt": "3 + 4 = ?"}

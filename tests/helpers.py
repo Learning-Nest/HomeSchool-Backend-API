@@ -42,6 +42,16 @@ def correct_answers(slug: str, wrong: set[str] = frozenset()) -> dict:
     return out
 
 
+def week_passes(database, days: int = 7) -> None:
+    """Moves the recorded activity results into the past, as if ``days`` had gone by. Skills are rated weekly."""
+    from sqlalchemy import text
+
+    with database["admin"].begin() as c:
+        c.execute(
+            text("update skill_evidence set occurred_at = occurred_at - make_interval(days => :d)"), {"d": days}
+        )
+
+
 def start(client, headers, child_id, activity_id, plan_item_id=None, op=None):
     return client.post(
         "/v1/sessions",

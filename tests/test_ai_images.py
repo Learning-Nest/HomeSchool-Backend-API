@@ -2,9 +2,11 @@
 rules, failure mapping and the optional daily limit. Nothing here reaches the real service or OpenAI."""
 
 import base64
+import io
 
 import httpx
 import pytest
+from PIL import Image
 
 from app import config
 from app.config import Settings
@@ -243,3 +245,24 @@ def test_the_concurrency_gate_follows_the_setting(monkeypatch):
     assert ai_images._slot_gate()._value == 3
     monkeypatch.undo()
     config.reset_settings_cache()
+
+
+def test_the_sticker_style_is_passed_to_the_picture_service(make_admin, fake_ai):
+    edu = make_admin("educator")
+    a = new_draft(edu)
+    r = generate(edu, a["id"], style="sticker")
+    assert r.status_code == 200, r.text
+    assert fake_ai.sent[0]["style"] == "sticker"
+
+
+def test_a_sticker_keeps_its_transparency_through_upload_and_is_found_in_the_library(make_admin, fake_ai):
+    edu = make_admin("educator")
+    a = new_draft(edu)
+    buf = io.BytesIO()
+    Image.new("RGBA", (40, 40), (0, 0, 0, 0)).save(buf, format="PNG")
+    gen = generate(edu, a["id"], style="sticker").json()["generation_id"]
+    asset = upload(edu, a["id"], buf.getvalue(), gen).json()
+    stored = Image.open(io.BytesIO(edu.get(asset["url"]).content))
+    assert stored.mode == "RGBA" and stored.getpixel((0, 0))[3] == 0
+    found = edu.get("/v1/admin/library/pictures", params={"style": "sticker"})
+    assert found.status_code == 200 and "sticker" in found.text, found.text

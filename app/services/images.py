@@ -79,6 +79,15 @@ def collect_image_refs(node: Any) -> list[dict[str, Any]]:
     return found
 
 
+def image_limits(definition: dict[str, Any]) -> tuple[int, int]:
+    """(pictures, stored bytes) an activity may hold. Save the scene first (pictures are optional), then add them."""
+    s = get_settings()
+    has_scene = any((step.get("config") or {}).get("scene") for step in (definition or {}).get("steps", []))
+    if has_scene:
+        return s.asset_max_per_scene_activity, s.asset_max_bytes_per_scene_activity
+    return s.asset_max_per_activity, s.asset_max_bytes_per_activity
+
+
 def asset_ids_in(definition: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(str(r["asset"]) for r in collect_image_refs(definition)))
 

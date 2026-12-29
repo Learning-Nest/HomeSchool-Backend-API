@@ -22,7 +22,7 @@ from app.routers.assets import _out as asset_out
 from app.schemas import AssetOut, LibraryPictureOut, LibrarySearchMode, LibrarySearchOut, LibraryUseIn
 from app.services import picture_library
 from app.services.events import record_activity_event
-from app.services.images import blob_path
+from app.services.images import blob_path, image_limits
 from app.services.storage import get_storage, storage_ready
 
 router = APIRouter(tags=["picture-library"])
@@ -34,7 +34,7 @@ def search_library(
     actor: StaffActor,
     db: DbSession,
     q: str = Query(default="", max_length=200, description="Words describing the picture; empty lists the most used"),
-    style: Literal["storybook", "flat", "diagram", "none"] | None = None,
+    style: Literal["storybook", "flat", "diagram", "sticker", "none"] | None = None,
     mode: LibrarySearchMode = "keyword",
     limit: int = Query(default=24, ge=1, le=48),
     offset: int = Query(default=0, ge=0),
@@ -95,7 +95,8 @@ def use_library_picture(
             Asset.activity_id == a.id, Asset.deleted_at.is_(None)
         )
     ).one()
-    if live[0] >= s.asset_max_per_activity or live[1] + picture.bytes > s.asset_max_bytes_per_activity:
+    max_images, max_bytes = image_limits(a.definition)
+    if live[0] >= max_images or live[1] + picture.bytes > max_bytes:
         raise ApiError(413, "asset_too_large", "This activity has reached its image limit. Remove an image first.")
 
     data = get_storage().get(picture.blob_path)

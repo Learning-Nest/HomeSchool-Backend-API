@@ -47,6 +47,7 @@ def _out(row: ReleasePolicy) -> ReleasePolicyOut:
         revision_open_cap=row.revision_open_cap,
         revision_cooldown_days=row.revision_cooldown_days,
         child_daily_practice_limit=row.child_daily_practice_limit,
+        one_set_per_day=row.one_set_per_day,
         updated_at=row.updated_at,
     )
 
@@ -81,6 +82,7 @@ def put_policy(
         "revision_open_cap": body.revision_open_cap,
         "revision_cooldown_days": body.revision_cooldown_days,
         "child_daily_practice_limit": body.child_daily_practice_limit,
+        "one_set_per_day": body.one_set_per_day,
         "updated_at": now(),
     }
     if row is None:
@@ -100,6 +102,7 @@ def put_policy(
         threshold=body.release_threshold,
         set_minutes=body.set_minutes,
         set_max_activities=body.set_max_activities,
+        one_set_per_day=body.one_set_per_day,
     )
     return _out(row)
 

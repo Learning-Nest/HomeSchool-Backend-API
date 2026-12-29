@@ -3,10 +3,13 @@
 How it works (all of it runs inside the request that asks for it, so no scheduler is needed):
 
 * A child follows one *track* per textbook of the family's standard (board + grade). Tracks are `child_books` rows.
-* Once per local day, `sync` decides whether to release a new *set*. A set is released when
+* `sync` decides whether to release a new *set*: one per local day, or, with the setting `one_set_per_day` off, as many
+  as the rules below allow. A set is released when
     - the child has no set yet, or at least `release_threshold` (default 70 %) of the last set is done (finished or skipped),
     - and the child is not carrying too many open activities (`max_open_items`),
     - and the day is a school day and the child is not paused.
+* A parent may ask for one more set at any time (`extra`). It skips the once-a-day, threshold and school-day rules,
+  but not the pause, the open-activity limit or the subscription.
 * The set is built from the published activities of each track in textbook order (lesson position, then the activity's
   order inside the lesson, then title), minus everything already given or already finished. Tracks are served in turn
   so every subject moves every day, until the set reaches `set_max_activities` or `set_minutes`.
@@ -51,6 +54,16 @@ OPEN_STATUSES = ("planned", "in_progress")
 DONE_STATUSES = ("completed", "skipped")
 
 
+def published_item():
+    """Plan items whose activity is still published. Anything else is hidden from the child and parent lists."""
+    return PlanItem.activity_id.in_(select(Activity.id).where(Activity.status == "published"))
+
+
+def counted_item():
+    """Items that still count in totals: published ones, plus finished ones so that work done is never lost."""
+    return PlanItem.status.in_(DONE_STATUSES) | published_item()
+
+
 @dataclass(frozen=True)
 class Policy:
     release_threshold: float = 0.70
@@ -62,6 +75,7 @@ class Policy:
     revision_open_cap: int = 5
     revision_cooldown_days: int = 1
     child_daily_practice_limit: int = 3
+    one_set_per_day: bool = True
 
 
 def _policy_of(row: ReleasePolicy) -> Policy:
@@ -75,6 +89,7 @@ def _policy_of(row: ReleasePolicy) -> Policy:
         revision_open_cap=row.revision_open_cap,
         revision_cooldown_days=row.revision_cooldown_days,
         child_daily_practice_limit=row.child_daily_practice_limit,
+        one_set_per_day=row.one_set_per_day,
     )
 
 
@@ -210,13 +225,13 @@ def _last_batch(db: Session, child_id: uuid.UUID, before: date | None = None) ->
     stmt = select(AssignmentBatch).where(AssignmentBatch.child_id == child_id)
     if before is not None:
         stmt = stmt.where(AssignmentBatch.released_on < before)
-    return db.scalar(stmt.order_by(AssignmentBatch.released_on.desc()).limit(1))
+    return db.scalar(stmt.order_by(AssignmentBatch.released_on.desc(), AssignmentBatch.created_at.desc()).limit(1))
 
 
 def _batch_counts(db: Session, child_id: uuid.UUID, batch: AssignmentBatch) -> tuple[int, int]:
     """(done, total) of a set. An item is done when finished or skipped, or when the child submitted that activity
     since the set was released (even if it was started from the library rather than from the plan)."""
-    items = list(db.scalars(select(PlanItem).where(PlanItem.batch_id == batch.id)))
+    items = list(db.scalars(select(PlanItem).where(PlanItem.batch_id == batch.id, counted_item())))
     if not items:
         return 0, 0
     submitted_since = set(
@@ -237,7 +252,12 @@ def open_system_items(db: Session, child_id: uuid.UUID) -> int:
         db.scalar(
             select(func.count())
             .select_from(PlanItem)
-            .where(PlanItem.child_id == child_id, PlanItem.source == "system", PlanItem.status.in_(OPEN_STATUSES))
+            .where(
+                PlanItem.child_id == child_id,
+                PlanItem.source == "system",
+                PlanItem.status.in_(OPEN_STATUSES),
+                published_item(),
+            )
         )
         or 0
     )
@@ -288,8 +308,18 @@ def _enrolled_books(db: Session, child_id: uuid.UUID) -> list[Book]:
     )
 
 
-def sync(db: Session, child: Child, *, actor_user_id=None, actor_child_id=None, request_id: str | None = None) -> SyncResult:
-    """Releases today's set when the rules allow it. Safe to call as often as you like: one set at most per local day."""
+def sync(
+    db: Session,
+    child: Child,
+    *,
+    actor_user_id=None,
+    actor_child_id=None,
+    request_id: str | None = None,
+    extra: bool = False,
+) -> SyncResult:
+    """Releases the next set when the rules allow it. Safe to call as often as you like: one set at most per local day,
+    or, with `one_set_per_day` off, a further one only once the newest set is done far enough.
+    With `extra` (a parent's request) each call releases one more set, so it is not safe to repeat."""
     family = db.get(Family, child.family_id)
     policy = effective_policy(db, child.board_code, child.grade)
     if family is None or family.plan_mode != "system":
@@ -303,21 +333,24 @@ def sync(db: Session, child: Child, *, actor_user_id=None, actor_child_id=None, 
     today = local_today(db, child.family_id)
 
     todays = db.scalar(
-        select(AssignmentBatch).where(AssignmentBatch.child_id == child.id, AssignmentBatch.released_on == today)
+        select(AssignmentBatch)
+        .where(AssignmentBatch.child_id == child.id, AssignmentBatch.released_on == today)
+        .order_by(AssignmentBatch.created_at.desc())
+        .limit(1)
     )
-    if todays is not None:
+    if todays is not None and not extra and policy.one_set_per_day:
         items = list(db.scalars(select(PlanItem).where(PlanItem.batch_id == todays.id).order_by(PlanItem.position)))
         return SyncResult("already_released_today", items, policy)
     if child.paused_until is not None and today <= child.paused_until:
         return SyncResult("paused", [], policy)
-    if today.isoweekday() not in policy.school_days:
+    if not extra and today.isoweekday() not in policy.school_days:
         return SyncResult("not_a_school_day", [], policy)
 
     books = _enrolled_books(db, child.id)
     if not books:
         return SyncResult("no_books", [], policy)
 
-    last = _last_batch(db, child.id)
+    last = None if extra else _last_batch(db, child.id)
     if last is not None:
         done, total = _batch_counts(db, child.id, last)
         if total and done < math.ceil(round(policy.release_threshold * total, 6)):
@@ -330,10 +363,23 @@ def sync(db: Session, child: Child, *, actor_user_id=None, actor_child_id=None, 
     if not chosen:
         return SyncResult("no_content", [], policy)
 
-    batch = AssignmentBatch(family_id=child.family_id, child_id=child.id, released_on=today, item_count=len(chosen))
+    # Only a second set of the day is marked, so that the daily release still cannot make two by itself.
+    batch = AssignmentBatch(
+        family_id=child.family_id,
+        child_id=child.id,
+        released_on=today,
+        item_count=len(chosen),
+        extra=todays is not None,
+    )
     db.add(batch)
     db.flush()
     plan = plan_for(db, child, today)
+    # A later set of the same day is listed after the earlier one.
+    after = db.scalar(
+        select(func.coalesce(func.max(PlanItem.position) + 1, 0)).where(
+            PlanItem.child_id == child.id, PlanItem.scheduled_date == today
+        )
+    )
     items: list[PlanItem] = []
     furthest: dict[str, int] = {}
     for i, (lsn, _pos, act) in enumerate(chosen):
@@ -343,7 +389,7 @@ def sync(db: Session, child: Child, *, actor_user_id=None, actor_child_id=None, 
             plan_id=plan.id,
             activity_id=act.id,
             scheduled_date=today,
-            position=i,
+            position=after + i,
             source="system",
             batch_id=batch.id,
             book_code=lsn.book_code,
@@ -368,6 +414,7 @@ def sync(db: Session, child: Child, *, actor_user_id=None, actor_child_id=None, 
         request_id=request_id,
         batch_id=str(batch.id),
         items=len(items),
+        parent_request=extra,
     )
     emit(
         db,

@@ -47,7 +47,18 @@ def known_skill_codes(db: Session) -> set[str]:
 
 
 def snapshot(db: Session, activity: Activity) -> None:
-    """Freeze the current definition under (activity_id, version). Idempotent."""
+    """Freeze the current definition under (activity_id, version). Idempotent.
+
+    A draft can be edited without a version bump, so after unpublish -> edit -> publish the number may already hold the
+    OLD content; sessions would then be checked against it. In that case the activity moves to a new version first."""
+    stored = db.scalar(
+        select(ActivityVersion.definition).where(
+            ActivityVersion.activity_id == activity.id, ActivityVersion.version == activity.version
+        )
+    )
+    if stored is not None and stored != activity.definition:
+        activity.version += 1
+        db.flush()
     db.execute(
         pg_insert(ActivityVersion)
         .values(activity_id=activity.id, version=activity.version, definition=activity.definition)

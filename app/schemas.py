@@ -311,6 +311,8 @@ class AutosaveIn(BaseModel):
 class SubmitIn(AutosaveIn):
     duration_sec: int = Field(default=0, ge=0, le=86400)
     occurred_at: datetime | None = None
+    # Every answer the child checked, in order, per step. Steps listed here are scored by the try that was right.
+    tries: dict[str, list[Any]] = Field(default_factory=dict)
 
 
 class ReviewIn(BaseModel):
@@ -633,7 +635,7 @@ class LibraryUseIn(BaseModel):
     picture_id: uuid.UUID
 
 
-AiImageStyle = Literal["storybook", "flat", "diagram", "none"]
+AiImageStyle = Literal["storybook", "flat", "diagram", "sticker", "none"]
 AiImageSize = Literal["1024x1024", "1536x1024", "1024x1536"]
 AiImageQuality = Literal["low", "medium", "high"]
 
@@ -1078,6 +1080,7 @@ class ReleasePolicyIn(BaseModel):
     revision_open_cap: int = Field(default=5, ge=0, le=50)
     revision_cooldown_days: int = Field(default=1, ge=0, le=60)
     child_daily_practice_limit: int = Field(default=3, ge=0, le=20)
+    one_set_per_day: bool = True  # off: the next set comes as soon as the threshold is met, also on the same day
 
     @field_validator("school_days")
     @classmethod

@@ -584,6 +584,7 @@ class AssignmentBatch(Base):
     child_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("children.id", ondelete="CASCADE"))
     released_on: Mapped[date] = mapped_column(Date)
     item_count: Mapped[int] = mapped_column(Integer)
+    extra: Mapped[bool] = mapped_column(default=False, server_default="false")  # a parent asked for it
     created_at: Mapped[datetime] = _now()
 
 
@@ -603,6 +604,7 @@ class ReleasePolicy(Base):
     revision_open_cap: Mapped[int] = mapped_column(Integer, default=5)
     revision_cooldown_days: Mapped[int] = mapped_column(Integer, default=1)
     child_daily_practice_limit: Mapped[int] = mapped_column(Integer, default=3)
+    one_set_per_day: Mapped[bool] = mapped_column(default=True, server_default="true")
     updated_at: Mapped[datetime] = _now()
 
 
