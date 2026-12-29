@@ -38,6 +38,23 @@ class ForgotPasswordOut(BaseModel):
     status: Literal["ok"] = "ok"
 
 
+class SmsResetStartIn(BaseModel):
+    email: EmailStr
+    phone: str = Field(pattern=r"^\+?[0-9]{8,15}$")  # must be the number verified for this account
+
+
+class SmsResetStartOut(BaseModel):
+    reset_id: uuid.UUID  # always returned, so the answer never shows whether the details matched
+    expires_in: int
+    dev_code: str | None = None  # local development and tests only (EXPOSE_DEV_OTP)
+
+
+class SmsResetConfirmIn(BaseModel):
+    reset_id: uuid.UUID
+    code: str = Field(pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=10, max_length=128)
+
+
 class ChangePasswordIn(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)  # the old password, or the emailed temporary one
     new_password: str = Field(min_length=10, max_length=128)

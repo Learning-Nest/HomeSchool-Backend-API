@@ -54,6 +54,19 @@ class User(Base):
     updated_at: Mapped[datetime] = _now()
 
 
+class PasswordResetCode(Base):
+    """A forgot-password code sent by SMS. Counting rows also limits SMS sends across all replicas."""
+
+    __tablename__ = "password_reset_codes"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    otp_hash: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _now()
+
+
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
     id: Mapped[uuid.UUID] = _uuid_pk()
