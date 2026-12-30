@@ -15,6 +15,8 @@ MAX_CHOICES = 8
 MAX_PAIRS = 5
 MAX_ORDER_ITEMS = 8
 MAX_STORY_PICTURES = 24
+MIN_STICKERS = 2
+MAX_STICKERS = 8
 
 
 def _fold(text: str) -> str:
@@ -93,6 +95,24 @@ def _ordering(step: dict[str, Any], actors: list[dict[str, Any]]) -> list[str]:
     out = _only_roles(actors, "draggable") + _refs(actors, "draggable", ids, "item")
     if len(ids) > MAX_ORDER_ITEMS:
         out.append(f"an ordering scene can show at most {MAX_ORDER_ITEMS} items")
+    return out
+
+
+def _learning(step: dict[str, Any], actors: list[dict[str, Any]]) -> list[str]:
+    """tap_to_learn: stickers on a picture; tapping one tells the child about it. Nothing is answered or scored."""
+    out = _only_roles(actors, "sticker")
+    if step["type"] != "instruction":
+        out.append("tap_to_learn is only for instruction steps")
+    stickers = [a for a in actors if a["role"] == "sticker"]
+    if not MIN_STICKERS <= len(stickers) <= MAX_STICKERS:
+        out.append(f"tap_to_learn needs {MIN_STICKERS} to {MAX_STICKERS} 'sticker' pictures")
+    for a in stickers:
+        if not str(a.get("info", "")).strip():
+            out.append(f"sticker {a['id']} needs 'info': what the child is told after tapping it")
+        if "ref" in a:
+            out.append(f"sticker {a['id']}: a sticker cannot have a ref")
+        if ("x" in a) != ("y" in a):
+            out.append(f"sticker {a['id']} needs both x and y, or neither")
     return out
 
 
@@ -176,9 +196,15 @@ def scene_problems(definition: dict[str, Any]) -> list[str]:
         found: list[str] = []
         if _duplicates([a["id"] for a in actors]):
             found.append("picture ids must be unique")
-        if step.get("scoring", {}).get("mode") == "none" or (template == "word_search" and not step.get("key")):
+        if template == "tap_to_learn":
+            pass  # nothing is answered, so there is no key and no scoring
+        elif step.get("scoring", {}).get("mode") == "none" or (template == "word_search" and not step.get("key")):
             found.append("a scene needs an auto-scored step")
-        if template == "count_and_tap":
+        if template != "tap_to_learn" and any(k in a for a in actors for k in ("info", "x", "y")):
+            found.append("'info', 'x' and 'y' are only used by tap_to_learn")
+        if template == "tap_to_learn":
+            found += _learning(step, actors)
+        elif template == "count_and_tap":
             found += _counting(step, actors)
         elif template in ("tap_to_choose", "pick_all"):
             found += _choosing(step, actors)

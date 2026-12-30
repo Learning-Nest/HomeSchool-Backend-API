@@ -228,7 +228,24 @@
               "config": {
                 "type": "object",
                 "additionalProperties": false,
-                "properties": {},
+                "properties": {
+                  "scene": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/scene"
+                      },
+                      {
+                        "properties": {
+                          "template": {
+                            "enum": [
+                              "tap_to_learn"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
                 "description": "What the child sees and how the exercise is laid out. Sent to the app."
               },
               "image": {
@@ -2606,7 +2623,8 @@
             "sort_into_groups",
             "put_in_order",
             "story_math",
-            "word_search"
+            "word_search",
+            "tap_to_learn"
           ]
         },
         "layout": {
@@ -3075,7 +3093,8 @@
             "choice",
             "draggable",
             "target",
-            "decoration"
+            "decoration",
+            "sticker"
           ]
         },
         "label": {
@@ -3120,6 +3139,24 @@
             }
           },
           "description": "A picture. The app downloads it when the activity loads; the text label stays as the fallback."
+        },
+        "info": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "tap_to_learn sticker only: what the child is told after tapping it."
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "tap_to_learn sticker only: centre of the sticker as a fraction of the background's width."
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "tap_to_learn sticker only: centre of the sticker as a fraction of the background's height."
         }
       },
       "allOf": [
